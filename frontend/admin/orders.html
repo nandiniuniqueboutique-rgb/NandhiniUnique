@@ -63,7 +63,10 @@
           <td>${money(o.totalAmount)}</td>
           <td><span class="pill pay-${esc(o.payment.status)}">${esc(o.payment.status)}</span>${o.payment.transactionId ? `<br/><span class="muted" style="font-size:.75rem">Ref: ${esc(o.payment.transactionId)}</span>` : ""}</td>
           <td><span class="${statusPillClass(o.orderStatus)}">${esc(o.orderStatus)}</span></td>
-          <td><button class="btn btn-outline btn-sm manage-btn" data-id="${esc(o._id)}">Manage</button></td>
+          <td class="row" style="gap:6px">
+            <a href="../invoice.html?id=${encodeURIComponent(o._id)}" target="_blank" class="btn btn-ghost btn-sm">🧾 Invoice</a>
+            <button class="btn btn-outline btn-sm manage-btn" data-id="${esc(o._id)}">Manage</button>
+          </td>
         </tr>
       `;
       }).join("") : `<tr><td colspan="6" class="muted" style="padding:20px">No orders found.</td></tr>`;
@@ -79,7 +82,10 @@
     const custEmail = o.user?.email || o.customerEmail || "—";
     const custPhone = o.user?.phone || o.shippingAddress?.phone || "—";
     qs("#order-modal-body").innerHTML = `
-      <h3>Order #${esc(o._id.slice(-6).toUpperCase())}</h3>
+      <div class="row between" style="flex-wrap:wrap; gap:8px">
+        <h3 style="margin:0">Order #${esc(o._id.slice(-6).toUpperCase())}</h3>
+        <a href="../invoice.html?id=${encodeURIComponent(o._id)}" target="_blank" class="btn btn-gold btn-sm">🧾 View / Print Invoice</a>
+      </div>
       <p class="muted">${esc(custName)} · ${esc(custEmail)} · ${esc(custPhone)}</p>
       <p class="muted">${esc(o.shippingAddress?.line1)}, ${esc(o.shippingAddress?.line2 || "")} ${esc(o.shippingAddress?.city)}, ${esc(o.shippingAddress?.state)} - ${esc(o.shippingAddress?.pincode)}</p>
 

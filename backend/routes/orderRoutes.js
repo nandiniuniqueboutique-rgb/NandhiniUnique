@@ -14,6 +14,20 @@ const router = express.Router();
 const ALLOWED_METHODS = ["UPI", "Bank Transfer", "Card/Online", "Cash on Delivery"];
 const ALLOWED_PAYMENT_STATUSES = ["Pending", "Verified", "Failed", "Refunded"];
 
+function formatInvoiceNumber(orderId, createdAt = new Date()) {
+  const ym = new Date(createdAt).toISOString().slice(0, 7).replace("-", "");
+  return `INV-${ym}-${orderId.toString().slice(-6).toUpperCase()}`;
+}
+
+function publicOrder(order) {
+  if (!order) return order;
+  const json = order.toObject ? order.toObject() : { ...order };
+  if (Array.isArray(json.items)) {
+    json.items = json.items.map(({ costPrice, ...rest }) => rest);
+  }
+  return json;
+}
+
 function signGuestOrderToken(orderId) {
   return jwt.sign({ guestOrderId: orderId.toString() }, process.env.JWT_SECRET || "dev_secret", {
     expiresIn: "2h",
@@ -116,6 +130,7 @@ router.post("/", optionalProtect, asyncHandler(async (req, res) => {
       size: chosenSize,
       quantity: it.quantity,
       price,
+      costPrice: Number(product.costPrice || 0),
     });
   }
 
@@ -174,6 +189,9 @@ router.post("/", optionalProtect, asyncHandler(async (req, res) => {
     statusHistory: [{ status: "Placed", note: "Order placed by customer" }],
   });
 
+  order.invoiceNumber = formatInvoiceNumber(order._id, order.createdAt);
+  await order.save();
+
   if (!isOnline) {
     await adjustOrderStock(order, -1);
   }
@@ -211,7 +229,7 @@ router.post("/", optionalProtect, asyncHandler(async (req, res) => {
     });
   }
 
-  const response = { order };
+  const response = { order: publicOrder(order) };
   if (!req.user) response.orderAccessToken = signGuestOrderToken(order._id);
   res.status(201).json(response);
 }));
@@ -265,6 +283,7 @@ router.get("/track/:id", asyncHandler(async (req, res) => {
       discountAmount: order.discountAmount,
       totalAmount: order.totalAmount,
       couponCode: order.couponCode,
+      invoiceNumber: order.invoiceNumber || formatInvoiceNumber(order._id, order.createdAt),
       payment: {
         method: order.payment?.method,
         status: order.payment?.status,
@@ -283,7 +302,7 @@ router.get("/track/:id", asyncHandler(async (req, res) => {
 // GET /api/orders/my - logged-in customer's own order history
 router.get("/my", protect, asyncHandler(async (req, res) => {
   const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 });
-  res.json({ orders });
+  res.json({ orders: orders.map(publicOrder) });
 }));
 
 // GET /api/orders/admin/all - owner sees every order
@@ -304,7 +323,8 @@ router.get("/:id", optionalProtect, asyncHandler(async (req, res) => {
   if (!isOwner && !isGuestOwner && !isAdminUser) {
     return res.status(403).json({ message: "Not your order" });
   }
-  res.json({ order });
+  const out = isAdminUser ? order : publicOrder(order);
+  res.json({ order: out });
 }));
 
 // PUT /api/orders/:id/status - admin updates order status (placed/shipped/delivered/etc)

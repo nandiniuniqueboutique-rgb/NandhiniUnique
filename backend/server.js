@@ -12,6 +12,7 @@ const offerRoutes = require("./routes/offerRoutes");
 const complaintRoutes = require("./routes/complaintRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
+const financeRoutes = require("./routes/financeRoutes");
 
 const app = express();
 app.disable("x-powered-by");
@@ -47,6 +48,7 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/offers", offerRoutes);
 app.use("/api/complaints", complaintRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/finance", financeRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ message: "API route not found" });

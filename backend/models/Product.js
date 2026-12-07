@@ -39,13 +39,15 @@ const productSchema = new mongoose.Schema(
     attributes: { type: mongoose.Schema.Types.Mixed, default: {} },
 
     basePrice: { type: Number, required: true },
+    costPrice: { type: Number, default: 0 }, // owner's wholesale / purchase cost per unit
     discountPercent: { type: Number, default: 0 }, // manual discount, independent of Offers
     sizeOptions: {
       type: [sizeOptionSchema],
       default: [{ size: "Free Size", priceModifier: 0, stock: 0 }],
     },
 
-    stock: { type: Number, default: 0 }, // overall stock (used if sizeOptions not tracked individually)
+    stock: { type: Number, default: 0 }, // overall current stock
+    uploadedStock: { type: Number, default: 0 }, // total units uploaded/stocked over time
     isFeatured: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true }, // owner can hide sold-out / retired designs
 

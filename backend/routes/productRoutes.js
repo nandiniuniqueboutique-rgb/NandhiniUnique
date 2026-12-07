@@ -18,10 +18,14 @@ function sanitizeProductImages(images = []) {
   });
 }
 
-function withSanitizedImages(product) {
+function withSanitizedImages(product, { includePrivate = false } = {}) {
   if (!product) return product;
   const json = product.toObject ? product.toObject() : { ...product };
   json.images = sanitizeProductImages(json.images);
+  if (!includePrivate) {
+    delete json.costPrice;
+    delete json.uploadedStock;
+  }
   return json;
 }
 
@@ -57,6 +61,11 @@ function buildProductPayload(rawBody) {
     const bp = Number(rawBody.basePrice);
     if (!Number.isFinite(bp) || bp < 0) throw Object.assign(new Error("Base price must be a non-negative number"), { status: 400 });
     payload.basePrice = bp;
+  }
+  if (rawBody.costPrice !== undefined) {
+    const cp = Number(rawBody.costPrice);
+    if (!Number.isFinite(cp) || cp < 0) throw Object.assign(new Error("Cost price must be a non-negative number"), { status: 400 });
+    payload.costPrice = cp;
   }
   if (rawBody.discountPercent !== undefined) {
     const dp = Number(rawBody.discountPercent);
@@ -164,10 +173,10 @@ router.get("/meta/categories", asyncHandler(async (req, res) => {
   res.json({ categories: categories.filter(Boolean).sort() });
 }));
 
-// GET /api/products/admin/all - includes inactive/sold-out items, admin only
+// GET /api/products/admin/all - includes inactive/sold-out items + costPrice, admin only
 router.get("/admin/all", protect, adminOnly, asyncHandler(async (req, res) => {
   const products = await Product.find().sort({ createdAt: -1 });
-  res.json({ products: products.map(withSanitizedImages) });
+  res.json({ products: products.map((p) => withSanitizedImages(p, { includePrivate: true })) });
 }));
 
 // GET /api/products/:id
@@ -191,14 +200,16 @@ router.post("/", protect, adminOnly, upload.array("images", 6), asyncHandler(asy
   if (req.files && req.files.length) {
     payload.images = req.files.map((f) => f.path);
   }
+  payload.uploadedStock = Number(payload.stock || 0);
   const product = await Product.create(payload);
-  res.status(201).json({ product: withSanitizedImages(product) });
+  res.status(201).json({ product: withSanitizedImages(product, { includePrivate: true }) });
 }));
 
 // PUT /api/products/:id - edit details, price, stock, add more photos later
 router.put("/:id", protect, adminOnly, upload.array("images", 6), asyncHandler(async (req, res) => {
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ message: "Product not found" });
+  const prevStock = Number(product.stock || 0);
 
   let payload;
   try {
@@ -246,8 +257,14 @@ router.put("/:id", protect, adminOnly, upload.array("images", 6), asyncHandler(a
   }
 
   Object.assign(product, payload);
+  const newStock = Number(product.stock || 0);
+  if (Number(product.uploadedStock || 0) === 0 && prevStock > 0) {
+    product.uploadedStock = Math.max(prevStock, newStock);
+  } else if (newStock > prevStock) {
+    product.uploadedStock = Number(product.uploadedStock || 0) + (newStock - prevStock);
+  }
   await product.save();
-  res.json({ product: withSanitizedImages(product) });
+  res.json({ product: withSanitizedImages(product, { includePrivate: true }) });
 }));
 
 // DELETE /api/products/:id - retire a design (soft delete keeps past orders intact), or restore if ?active=true

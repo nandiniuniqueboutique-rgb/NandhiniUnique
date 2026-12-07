@@ -19,6 +19,7 @@
     <p class="muted" id="order-id-line">Order confirmed!</p>
     <div id="order-details" style="text-align:left; margin-top:20px"></div>
     <div class="row" style="justify-content:center; margin-top:22px; flex-wrap:wrap">
+      <a id="invoice-link" href="invoice.html" class="btn btn-gold" style="display:none">🧾 View / Print Invoice</a>
       <a id="track-link" href="track-order.html" class="btn btn-primary">Track This Order</a>
       <a id="my-orders-link" href="my-orders.html" class="btn btn-outline" style="display:none">View My Orders</a>
       <a href="shop.html" class="btn btn-outline">Continue Shopping</a>
@@ -47,6 +48,11 @@
       showToast(`Copied #${shortId}`);
     });
     qs("#track-link").href = `track-order.html?id=${encodeURIComponent(shortId)}`;
+    const invLink = qs("#invoice-link");
+    if (invLink) {
+      invLink.href = `invoice.html?id=${encodeURIComponent(id)}`;
+      invLink.style.display = "inline-flex";
+    }
 
     try {
       const headers = guestToken ? { "x-order-token": guestToken } : {};

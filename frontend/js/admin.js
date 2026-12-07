@@ -15,6 +15,7 @@ function renderAdminSidebar(active) {
     { href: "dashboard.html", label: "📊 Dashboard", key: "dashboard" },
     { href: "products.html", label: "🧵 Sarees / Products", key: "products" },
     { href: "orders.html", label: "📦 Orders", key: "orders" },
+    { href: "finance.html", label: "💰 Billing, Stock & Profit", key: "finance" },
     { href: "offers.html", label: "🎁 Offers", key: "offers" },
     { href: "complaints.html", label: "💬 Queries & Complaints", key: "complaints" },
   ];

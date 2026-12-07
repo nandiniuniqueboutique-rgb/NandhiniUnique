@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Billing, Stock &amp; Profit — Nandini Unique Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+<div class="admin-shell">
+  <aside class="admin-sidebar" id="admin-sidebar"></aside>
+  <main class="admin-main">
+    <div class="toolbar">
+      <div><span class="eyebrow">Accounts &amp; Inventory</span><h2 style="margin:0">Billing, Stock, Spending &amp; Profit</h2></div>
+      <div class="row" style="flex-wrap:wrap; gap:8px">
+        <button type="button" class="chip active range-btn" data-range="all">All Time</button>
+        <button type="button" class="chip range-btn" data-range="month">This Month</button>
+        <button type="button" class="chip range-btn" data-range="30d">Last 30 Days</button>
+        <input type="date" id="f-from" class="filter-input" style="padding:6px 10px" />
+        <input type="date" id="f-to" class="filter-input" style="padding:6px 10px" />
+        <button type="button" id="apply-dates" class="btn btn-outline btn-sm">Filter</button>
+      </div>
+    </div>
+
+    <div class="grid cols-3" id="kpi-grid" style="margin-bottom:24px; gap:16px">
+      <p class="muted">Loading financial summary…</p>
+    </div>
+
+    <div class="split-grid" style="margin-bottom:24px">
+      <form id="expense-form" class="card">
+        <h3 style="font-size:1.08rem; margin-bottom:14px">Record Stock Purchase or Spending</h3>
+        <div class="field-row">
+          <div class="field"><label>Description / Title *</label><input required name="title" placeholder="e.g. Kanjivaram lot / Courier boxes" /></div>
+          <div class="field">
+            <label>Category</label>
+            <select name="category" id="exp-category">
+              <option value="Stock Purchase">Stock Purchase</option>
+              <option value="Packaging & Shipping">Packaging &amp; Shipping</option>
+              <option value="Tailoring">Tailoring</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Operations">Operations</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Amount Spent (₹) *</label><input required type="number" min="0" name="amount" placeholder="e.g. 15000" /></div>
+          <div class="field"><label>Date</label><input type="date" name="date" id="exp-date" /></div>
+        </div>
+        <div id="stock-link-fields" class="card" style="background:var(--ivory); padding:14px; margin-bottom:14px">
+          <div class="field-row">
+            <div class="field" style="margin-bottom:8px">
+              <label>Link to Product (optional)</label>
+              <select name="product" id="exp-product"><option value="">— General / Not linked —</option></select>
+            </div>
+            <div class="field" style="margin-bottom:8px">
+              <label>Units Purchased (Qty)</label>
+              <input type="number" min="0" name="quantity" value="0" placeholder="e.g. 5" />
+            </div>
+          </div>
+          <label class="row" style="gap:6px; font-size:.82rem; margin-bottom:4px">
+            <input type="checkbox" name="addStockToProduct" checked /> Also add this quantity to the product's stock
+          </label>
+          <label class="row" style="gap:6px; font-size:.82rem">
+            <input type="checkbox" name="updateCostPrice" /> Update product's per-unit cost price (Amount ÷ Qty)
+          </label>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Supplier / Vendor (optional)</label><input name="vendor" placeholder="e.g. Sri Murugan Weavers" /></div>
+          <div class="field"><label>Notes (optional)</label><input name="notes" placeholder="Bill no. or remarks" /></div>
+        </div>
+        <p id="exp-error" class="error-msg"></p>
+        <p id="exp-ok" class="success-msg" style="display:none">Entry saved!</p>
+        <button class="btn btn-primary btn-block" type="submit">+ Save Spending Entry</button>
+      </form>
+
+      <div class="card">
+        <h3 style="font-size:1.08rem; margin-bottom:12px">Recent Billing Invoices</h3>
+        <div class="table-wrap" style="max-height:430px; overflow-y:auto">
+          <table>
+            <thead><tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+            <tbody id="invoice-rows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px">
+      <div class="row between" style="margin-bottom:12px; flex-wrap:wrap">
+        <h3 style="font-size:1.08rem; margin:0">Stock &amp; Profit by Product</h3>
+        <span class="hint">Uploaded vs Remaining stock, units sold, earnings &amp; profit per item</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Product</th><th>Cost/Unit</th><th>Sell Price</th><th>Uploaded</th><th>Remaining</th><th>Sold</th><th>Earnings</th><th>Profit</th></tr>
+          </thead>
+          <tbody id="product-stat-rows"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row between" style="margin-bottom:12px; flex-wrap:wrap">
+        <h3 style="font-size:1.08rem; margin:0">Spending &amp; Stock Purchase Ledger</h3>
+        <select id="exp-filter-cat" class="filter-input">
+          <option value="">All Categories</option>
+          <option value="Stock Purchase">Stock Purchase</option>
+          <option value="Packaging & Shipping">Packaging &amp; Shipping</option>
+          <option value="Tailoring">Tailoring</option>
+          <option value="Marketing">Marketing</option>
+          <option value="Operations">Operations</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Title</th><th>Category</th><th>Qty / Product</th><th>Vendor</th><th>Amount</th><th></th></tr></thead>
+          <tbody id="expense-rows"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="../js/config.js"></script>
+<script src="../js/api.js"></script>
+<script src="../js/admin.js"></script>
+<script>
+  if (!guardAdmin()) { /* redirected */ }
+  renderAdminSidebar("finance");
+
+  qs("#exp-date").value = new Date().toISOString().slice(0, 10);
+  let allExpenses = [];
+
+  qs("#exp-category").addEventListener("change", (e) => {
+    qs("#stock-link-fields").style.display = e.target.value === "Stock Purchase" ? "block" : "none";
+  });
+
+  qsa(".range-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      qsa(".range-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const now = new Date();
+      if (btn.dataset.range === "all") {
+        qs("#f-from").value = "";
+        qs("#f-to").value = "";
+      } else if (btn.dataset.range === "month") {
+        qs("#f-from").value = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+        qs("#f-to").value = now.toISOString().slice(0, 10);
+      } else if (btn.dataset.range === "30d") {
+        const d = new Date(now);
+        d.setDate(d.getDate() - 30);
+        qs("#f-from").value = d.toISOString().slice(0, 10);
+        qs("#f-to").value = now.toISOString().slice(0, 10);
+      }
+      loadSummary();
+    });
+  });
+
+  qs("#apply-dates").addEventListener("click", () => {
+    qsa(".range-btn").forEach(b => b.classList.remove("active"));
+    loadSummary();
+  });
+
+  function renderExpenses() {
+    const cat = qs("#exp-filter-cat").value;
+    const list = cat ? allExpenses.filter(e => e.category === cat) : allExpenses;
+    qs("#expense-rows").innerHTML = list.length ? list.map(e => `
+      <tr>
+        <td>${new Date(e.date || e.createdAt).toLocaleDateString("en-IN")}</td>
+        <td><b>${esc(e.title)}</b>${e.notes ? `<div class="hint">${esc(e.notes)}</div>` : ""}</td>
+        <td><span class="pill" style="background:var(--blush);color:var(--maroon-dark)">${esc(e.category)}</span></td>
+        <td>${e.quantity ? `${e.quantity} units` : "—"}${e.product?.name ? `<div class="hint">${esc(e.product.name)}</div>` : ""}</td>
+        <td>${esc(e.vendor || "—")}</td>
+        <td><b>${money(e.amount)}</b></td>
+        <td><button type="button" class="btn btn-ghost btn-sm del-exp" data-id="${esc(e._id)}">Delete</button></td>
+      </tr>
+    `).join("") : `<tr><td colspan="7" class="muted">No spending entries recorded yet.</td></tr>`;
+
+    qsa(".del-exp").forEach(b => b.addEventListener("click", async () => {
+      if (!confirm("Delete this spending entry?")) return;
+      await api(`/finance/expenses/${b.dataset.id}`, { method: "DELETE" });
+      loadSummary();
+    }));
+  }
+  qs("#exp-filter-cat").addEventListener("change", renderExpenses);
+
+  async function loadSummary() {
+    const q = new URLSearchParams();
+    if (qs("#f-from").value) q.set("from", qs("#f-from").value);
+    if (qs("#f-to").value) q.set("to", qs("#f-to").value);
+    try {
+      const data = await api(`/finance/summary${q.toString() ? `?${q.toString()}` : ""}`);
+      const { billing: b, stock: s, profitAndLoss: pl, productStats, expenses, invoices } = data;
+      allExpenses = expenses;
+
+      qs("#kpi-grid").innerHTML = `
+        <div class="stat-card">
+          <div class="lbl">Total Amount Paid (Verified)</div>
+          <div class="num" style="color:var(--success)">${money(b.totalPaidAmount)}</div>
+          <div class="hint">${b.paidOrderCount} paid orders · Pending: ${money(b.pendingPaymentAmount)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">Total Earnings (Active Orders)</div>
+          <div class="num">${money(b.grossSalesAmount)}</div>
+          <div class="hint">${b.activeOrderCount} orders · ${s.unitsSold} units sold · Discounts: ${money(b.totalDiscounts)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">Total Spending</div>
+          <div class="num" style="color:var(--danger)">${money(pl.totalSpending)}</div>
+          <div class="hint">Stock purchases: ${money(pl.stockPurchaseSpending)} · Operating: ${money(pl.operatingSpending)}</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">Net Business Profit (Paid)</div>
+          <div class="num" style="color:${pl.netBusinessProfit >= 0 ? "var(--success)" : "var(--danger)"}">${pl.netBusinessProfit >= 0 ? "" : "-"}${money(Math.abs(pl.netBusinessProfit))}</div>
+          <div class="hint">Gross margin: ${money(pl.grossProfitOnPaid)} (COGS: ${money(pl.paidCOGS)})</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">Net Cash Flow (Paid − Spent)</div>
+          <div class="num" style="color:${pl.netCashFlow >= 0 ? "var(--success)" : "var(--danger)"}">${pl.netCashFlow >= 0 ? "" : "-"}${money(Math.abs(pl.netCashFlow))}</div>
+          <div class="hint">Stock on hand value: ${money(s.inventoryValueCost)} (cost) / ${money(s.inventoryValueRetail)} (retail)</div>
+        </div>
+        <div class="stat-card">
+          <div class="lbl">Stocks Uploaded &amp; Purchased</div>
+          <div class="num">${s.currentStockUnits} <span style="font-size:1rem; color:var(--ink-soft)">in stock</span></div>
+          <div class="hint">Uploaded: ${s.totalUploadedUnits} · Purchased logged: ${s.stocksPurchasedUnits} · Sold: ${s.unitsSold}</div>
+        </div>
+      `;
+
+      // Populate product dropdown for linking stock purchases
+      const prevSel = qs("#exp-product").value;
+      qs("#exp-product").innerHTML = `<option value="">— General / Not linked —</option>` +
+        productStats.map(p => `<option value="${esc(p._id)}">${esc(p.name)} (${p.currentStock} left)</option>`).join("");
+      if (prevSel) qs("#exp-product").value = prevSel;
+
+      qs("#invoice-rows").innerHTML = invoices.length ? invoices.map(inv => `
+        <tr>
+          <td><b>${esc(inv.invoiceNumber)}</b><div class="hint">${new Date(inv.createdAt).toLocaleDateString("en-IN")}</div></td>
+          <td>${esc(inv.customerName)}<div class="hint">${esc(inv.customerPhone)}</div></td>
+          <td><b>${money(inv.totalAmount)}</b><div class="hint">${esc(inv.payment?.method || "")}</div></td>
+          <td><span class="pill pay-${esc(inv.payment?.status || "Pending")}">${esc(inv.payment?.status || "Pending")}</span></td>
+          <td><a href="../invoice.html?id=${encodeURIComponent(inv._id)}" target="_blank" class="btn btn-outline btn-sm">🧾 Print</a></td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" class="muted">No orders yet.</td></tr>`;
+
+      qs("#product-stat-rows").innerHTML = productStats.length ? productStats.map(p => `
+        <tr>
+          <td><b>${esc(p.name)}</b><div class="hint">${esc(p.productType || "")}${p.category ? " · " + esc(p.category) : ""}</div></td>
+          <td>${p.costPrice ? money(p.costPrice) : `<span class="hint">Not set</span>`}</td>
+          <td>${money(p.sellingPrice)}</td>
+          <td>${p.uploadedStock}</td>
+          <td><b>${p.currentStock}</b></td>
+          <td>${p.unitsSold}</td>
+          <td>${money(p.salesEarnings)}</td>
+          <td style="font-weight:700; color:${p.profit >= 0 ? "var(--success)" : "var(--danger)"}">${money(p.profit)}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="8" class="muted">No products uploaded yet.</td></tr>`;
+
+      renderExpenses();
+    } catch (e) {
+      qs("#kpi-grid").innerHTML = `<p class="error-msg">${esc(e.message)}</p>`;
+    }
+  }
+
+  qs("#expense-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    qs("#exp-error").textContent = "";
+    qs("#exp-ok").style.display = "none";
+    const f = e.target;
+    const payload = {
+      title: f.title.value,
+      category: f.category.value,
+      amount: Number(f.amount.value),
+      date: f.date.value,
+      product: f.product.value || undefined,
+      quantity: Number(f.quantity.value || 0),
+      addStockToProduct: f.addStockToProduct.checked,
+      updateCostPrice: f.updateCostPrice.checked,
+      vendor: f.vendor.value,
+      notes: f.notes.value,
+    };
+    try {
+      await api("/finance/expenses", { method: "POST", body: payload });
+      f.reset();
+      qs("#exp-date").value = new Date().toISOString().slice(0, 10);
+      qs("#stock-link-fields").style.display = "block";
+      qs("#exp-ok").style.display = "block";
+      setTimeout(() => qs("#exp-ok").style.display = "none", 2200);
+      loadSummary();
+    } catch (err) {
+      qs("#exp-error").textContent = err.message;
+    }
+  });
+
+  loadSummary();
+</script>
+</body>
+</html>

@@ -131,6 +131,7 @@
             <b>${money(o.totalAmount)}</b>
             <div class="row" style="flex-wrap:wrap">
               ${canRetryPay ? `<button type="button" class="btn btn-gold btn-sm pay-retry-btn" data-id="${esc(o._id)}">Complete Payment</button>` : ""}
+              <a href="invoice.html?id=${encodeURIComponent(o._id)}" class="btn btn-outline btn-sm">🧾 Invoice</a>
               <button type="button" class="btn btn-outline btn-sm view-btn" data-id="${esc(o._id)}">View Details</button>
               <button type="button" class="btn btn-ghost btn-sm reorder-btn" data-id="${esc(o._id)}">Reorder</button>
               ${["Placed","Confirmed"].includes(o.orderStatus) ? `<button type="button" class="btn btn-ghost btn-sm cancel-btn" data-id="${esc(o._id)}">Cancel</button>` : ""}
@@ -178,6 +179,7 @@
       </div>
       <div class="row between" style="font-weight:700; margin-top:8px"><span>Total</span><span>${money(o.totalAmount)}</span></div>
       <div class="row" style="margin-top:20px; flex-wrap:wrap">
+        <a class="btn btn-gold btn-sm" href="invoice.html?id=${encodeURIComponent(o._id)}">🧾 Print Invoice</a>
         <a class="btn btn-whatsapp btn-sm" target="_blank" href="${waLink(STORE_WHATSAPP_NUMBER, `Hi, I'd like an update on my order #${shortId}.`)}">💬 Ask about this order</a>
         <a class="btn btn-outline btn-sm" href="contact.html?order=${encodeURIComponent(o._id)}">Raise a Complaint</a>
       </div>

@@ -7,7 +7,8 @@ const orderItemSchema = new mongoose.Schema(
     image: String,
     size: String,
     quantity: { type: Number, default: 1 },
-    price: { type: Number, required: true }, // price per unit at time of order
+    price: { type: Number, required: true }, // selling price per unit at time of order
+    costPrice: { type: Number, default: 0 }, // owner cost per unit snapshot for profit tracking
   },
   { _id: false }
 );
@@ -54,6 +55,7 @@ const orderSchema = new mongoose.Schema(
     totalAmount: { type: Number, required: true },
 
     couponCode: { type: String, default: "" },
+    invoiceNumber: { type: String, default: "" },
 
     payment: {
       method: { type: String, enum: ["UPI", "Bank Transfer", "Card/Online", "Cash on Delivery"], default: "UPI" },
