@@ -304,12 +304,25 @@
     const savedAddrs = Array.isArray(user?.addresses) ? user.addresses : [];
 
     qs("#checkout-root").innerHTML = `
-      <div class="section-head" style="margin-bottom:18px">
-        <div><span class="eyebrow">Express Checkout</span><h2 style="margin:0">Complete Your Order</h2></div>
-        ${!isLoggedIn()
-          ? `<a href="login.html?next=checkout.html" class="btn btn-outline btn-sm">Have an account? Log in</a>`
-          : `<span class="hint">Logged in as <b>${esc(user?.name || "")}</b></span>`}
+      <div class="section-head" style="margin-bottom:16px">
+        <div>
+          <span class="eyebrow">${isLoggedIn() ? "Express Checkout" : "Guest Checkout · No Account Needed"}</span>
+          <h2 style="margin:0">Complete Your Order</h2>
+        </div>
+        ${isLoggedIn()
+          ? `<span class="hint">Logged in as <b>${esc(user?.name || "")}</b></span>`
+          : `<span class="pill status-Delivered">✓ Guest Checkout Enabled</span>`}
       </div>
+
+      ${!isLoggedIn() ? `
+        <div class="card row between" style="margin-bottom:20px; flex-wrap:wrap; gap:12px; background:linear-gradient(135deg,var(--blush),#fff)">
+          <div>
+            <b>Checking out as a Guest</b>
+            <div class="hint">No sign-up needed — just enter your delivery details below. Already have an account?</div>
+          </div>
+          <a href="login.html?next=checkout.html" class="btn btn-outline btn-sm">Log in for Saved Address →</a>
+        </div>
+      ` : ""}
 
       <div class="grid checkout-grid">
         <form id="checkout-form" class="stack">

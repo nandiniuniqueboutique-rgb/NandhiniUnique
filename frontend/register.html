@@ -21,6 +21,9 @@
     <div class="field"><label>Password</label><input required type="password" name="password" minlength="6" /></div>
     <p id="reg-error" class="error-msg"></p>
     <button class="btn btn-primary btn-block" type="submit">Create Account</button>
+    <div id="guest-checkout-box" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--line)">
+      <a href="checkout.html" class="btn btn-gold btn-block">Continue as Guest (No Account Needed) →</a>
+    </div>
     <p class="hint center" style="margin-top:14px">Already have an account? <a id="login-link" href="login.html" style="text-decoration:underline">Log in</a></p>
   </form>
 </main>
@@ -38,6 +41,9 @@
   const safeNext = rawNext && !/^https?:|^\/\/|^javascript:/i.test(rawNext) ? rawNext : "";
   if (safeNext) {
     qs("#login-link").href = `login.html?next=${encodeURIComponent(safeNext)}`;
+  }
+  if (safeNext === "checkout.html" || cartCount() > 0) {
+    qs("#guest-checkout-box").style.display = "block";
   }
 
   qs("#register-form").addEventListener("submit", async (e) => {
