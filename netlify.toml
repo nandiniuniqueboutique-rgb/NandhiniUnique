@@ -18,6 +18,11 @@
     Cache-Control = "no-cache"
 
 [[headers]]
+  for = "/admin/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
   for = "/js/*"
   [headers.values]
     Cache-Control = "no-cache"

@@ -50,12 +50,12 @@
       <div class="field">
         <label>Photos (up to 6 — auto-optimized so every saree looks crisp)</label>
         <div id="photo-grid" class="photo-grid" style="display:none"></div>
-        <div id="photo-dropzone" class="upload-dropzone" tabindex="0" role="button">
+        <label id="photo-dropzone" for="photo-file-input" class="upload-dropzone" style="display:block" tabindex="0">
           <div style="font-size:1.5rem">📷</div>
           <b style="font-size:.9rem; color:var(--maroon-dark)">Tap or drag & drop photos here</b>
           <div class="hint">Phone or camera photos are automatically resized & sharpened before upload. Use ★ to pick the cover photo.</div>
-          <input type="file" id="photo-file-input" accept="image/*" multiple style="display:none" />
-        </div>
+        </label>
+        <input type="file" id="photo-file-input" accept="image/*,.heic,.heif" multiple style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" />
       </div>
 
       <div class="field-row">
@@ -193,10 +193,12 @@
   function sizeRow(size = "", priceModifier = 0, stock = 0) {
     const row = document.createElement("div");
     row.className = "row size-row";
+    row.style.flexWrap = "wrap";
+    row.style.gap = "8px";
     row.innerHTML = `
-      <input placeholder="Size name (e.g. Free Size)" class="s-name" value="${esc(size)}" style="flex:2; padding:9px; border:1px solid var(--line); border-radius:4px" />
-      <input placeholder="Extra ₹" type="number" class="s-mod" value="${priceModifier}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
-      <input placeholder="Stock" type="number" min="0" class="s-stock" value="${stock}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Size name (e.g. Free Size)" class="s-name" value="${esc(size)}" style="flex:2; min-width:130px; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Extra ₹" type="number" class="s-mod" value="${priceModifier}" style="flex:1; min-width:78px; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Stock" type="number" min="0" class="s-stock" value="${stock}" style="flex:1; min-width:72px; padding:9px; border:1px solid var(--line); border-radius:4px" />
       <button type="button" class="btn btn-ghost btn-sm remove-row">✕</button>
     `;
     row.querySelector(".s-stock").addEventListener("input", syncOverallStockFromSizes);
@@ -207,9 +209,11 @@
   function attrRow(key = "", value = "") {
     const row = document.createElement("div");
     row.className = "row attr-row";
+    row.style.flexWrap = "wrap";
+    row.style.gap = "8px";
     row.innerHTML = `
-      <input placeholder="Detail name (e.g. Work)" class="a-key" value="${esc(key)}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
-      <input placeholder="Value (e.g. Zari Border)" class="a-val" value="${esc(value)}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Detail name (e.g. Work)" class="a-key" value="${esc(key)}" style="flex:1; min-width:120px; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Value (e.g. Zari Border)" class="a-val" value="${esc(value)}" style="flex:1; min-width:120px; padding:9px; border:1px solid var(--line); border-radius:4px" />
       <button type="button" class="btn btn-ghost btn-sm remove-row">✕</button>
     `;
     row.querySelector(".remove-row").addEventListener("click", () => row.remove());
@@ -246,9 +250,16 @@
     });
   });
 
+  function isImageFile(file) {
+    if (!file) return false;
+    if (file.type && file.type.startsWith("image/")) return true;
+    return /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(file.name || "");
+  }
+
   // Resize & compress large phone/camera images in browser before uploading so they upload fast & sharp
   async function optimizeImageFile(file) {
-    if (!file || !file.type || !file.type.startsWith("image/")) return { file, dims: "" };
+    const origName = file?.name || "photo.jpg";
+    if (!isImageFile(file)) return { file, filename: origName, dims: "" };
     return new Promise((resolve) => {
       const readerUrl = URL.createObjectURL(file);
       const img = new Image();
@@ -265,7 +276,7 @@
         // Keep small already-optimized images as-is unless huge file size
         if (w === origW && h === origH && file.size <= 450 * 1024) {
           URL.revokeObjectURL(readerUrl);
-          return resolve({ file, dims: `${origW}×${origH}` });
+          return resolve({ file, filename: origName, dims: `${origW}×${origH}` });
         }
         try {
           const canvas = document.createElement("canvas");
@@ -276,28 +287,32 @@
           canvas.toBlob((blob) => {
             URL.revokeObjectURL(readerUrl);
             if (!blob || blob.size >= file.size) {
-              return resolve({ file, dims: `${origW}×${origH}` });
+              return resolve({ file, filename: origName, dims: `${origW}×${origH}` });
             }
-            const cleanName = file.name.replace(/\.[^.]+$/, "") + ".jpg";
-            const outFile = new File([blob], cleanName, { type: "image/jpeg" });
-            resolve({ file: outFile, dims: `${w}×${h}` });
+            const cleanName = origName.replace(/\.[^.]+$/, "") + ".jpg";
+            resolve({ file: blob, filename: cleanName, dims: `${w}×${h}` });
           }, "image/jpeg", 0.88);
         } catch {
           URL.revokeObjectURL(readerUrl);
-          resolve({ file, dims: `${origW}×${origH}` });
+          resolve({ file, filename: origName, dims: `${origW}×${origH}` });
         }
       };
       img.onerror = () => {
         URL.revokeObjectURL(readerUrl);
-        resolve({ file, dims: "" });
+        resolve({ file, filename: origName, dims: "" });
       };
       img.src = readerUrl;
     });
   }
 
   async function addFilesToQueue(fileList) {
-    const incoming = [...(fileList || [])].filter(f => f.type && f.type.startsWith("image/"));
-    if (!incoming.length) return;
+    const incoming = [...(fileList || [])].filter(isImageFile);
+    if (!incoming.length) {
+      if (fileList && fileList.length) {
+        qs("#form-error").textContent = "Please choose image files (JPG, PNG, WEBP, HEIC).";
+      }
+      return;
+    }
     const room = Math.max(0, 6 - photoQueue.length);
     if (room === 0) {
       qs("#form-error").textContent = "Maximum 6 photos per product. Remove one first to add another.";
@@ -310,9 +325,9 @@
       qs("#form-error").textContent = "";
     }
     for (const f of slice) {
-      const { file: optFile, dims } = await optimizeImageFile(f);
+      const { file: optFile, filename, dims } = await optimizeImageFile(f);
       const previewUrl = URL.createObjectURL(optFile);
-      photoQueue.push({ kind: "new", file: optFile, previewUrl, dims });
+      photoQueue.push({ kind: "new", file: optFile, filename, previewUrl, dims });
     }
     renderPhotoQueue();
   }
@@ -370,7 +385,6 @@
 
   const dropzone = qs("#photo-dropzone");
   const fileInput = qs("#photo-file-input");
-  dropzone.addEventListener("click", () => fileInput.click());
   dropzone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
   fileInput.addEventListener("change", async (e) => {
     await addFilesToQueue(e.target.files);
@@ -480,7 +494,7 @@
         existingImages.push(item.url);
         imageOrder.push(`existing:${item.url}`);
       } else if (item.kind === "new") {
-        fd.append("images", item.file);
+        fd.append("images", item.file, item.filename || item.file.name || "photo.jpg");
         imageOrder.push(`new:${newFileIndex}`);
         newFileIndex += 1;
       }
@@ -498,7 +512,11 @@
       loadProducts();
       loadCategorySuggestions();
     } catch (err) {
-      qs("#form-error").textContent = err.message;
+      if (err && (err.status === 401 || err.status === 403)) {
+        qs("#form-error").innerHTML = `${esc(err.message)} — <a href="login.html?expired=1" target="_blank" style="text-decoration:underline; font-weight:700">Log in again in a new tab</a>, then tap Save Product again (your form won't be lost).`;
+      } else {
+        qs("#form-error").textContent = err.message;
+      }
     } finally {
       btn.disabled = false;
       btn.textContent = "Save Product";

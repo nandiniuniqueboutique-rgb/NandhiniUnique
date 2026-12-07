@@ -5,6 +5,22 @@ function guardAdmin() {
     window.location.href = "login.html";
     return false;
   }
+  // Verify the saved JWT with the server on page load so stale/expired tokens redirect immediately
+  api("/auth/me")
+    .then(({ user }) => {
+      if (!user || user.role !== "admin") {
+        clearSession();
+        window.location.href = "login.html?expired=1";
+      } else {
+        localStorage.setItem("nu_user", JSON.stringify(user));
+      }
+    })
+    .catch((err) => {
+      if (err && (err.status === 401 || err.status === 403)) {
+        clearSession();
+        window.location.href = "login.html?expired=1";
+      }
+    });
   return true;
 }
 

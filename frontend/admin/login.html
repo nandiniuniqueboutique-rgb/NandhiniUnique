@@ -12,9 +12,16 @@
 
 <form id="login-form" class="form-card">
   <h2 class="center" style="margin-bottom:6px">Nandini Unique</h2>
-  <p class="center muted" style="margin-top:0 0 20px">Owner / Admin Panel</p>
+  <p class="center muted" style="margin:0 0 20px">Owner / Admin Panel</p>
+  <p id="session-notice" class="error-msg center" style="display:none; background:var(--blush); padding:8px 12px; border-radius:4px">Session expired or login needed. Please sign in again.</p>
   <div class="field"><label>Email</label><input required type="email" name="email" value="owner@nandiniunique.com" /></div>
-  <div class="field"><label>Password</label><input required type="password" name="password" /></div>
+  <div class="field">
+    <label>Password</label>
+    <input required type="password" name="password" id="admin-pass" />
+    <label class="row" style="gap:6px; font-size:.78rem; margin-top:4px; font-weight:400">
+      <input type="checkbox" id="toggle-pass" /> Show password
+    </label>
+  </div>
   <p id="login-error" class="error-msg"></p>
   <button class="btn btn-primary btn-block" type="submit">Log In to Dashboard</button>
   <p class="hint center" style="margin-top:14px">Run <code>npm run seed</code> in /backend for the default admin login.</p>
@@ -24,6 +31,13 @@
 <script src="../js/config.js"></script>
 <script src="../js/api.js"></script>
 <script>
+  if (new URLSearchParams(window.location.search).get("expired") === "1") {
+    qs("#session-notice").style.display = "block";
+  }
+  qs("#toggle-pass").addEventListener("change", (e) => {
+    qs("#admin-pass").type = e.target.checked ? "text" : "password";
+  });
+
   qs("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     qs("#login-error").textContent = "";

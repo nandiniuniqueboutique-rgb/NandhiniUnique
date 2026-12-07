@@ -62,7 +62,9 @@ async function api(path, { method = "GET", body, isForm = false, auth = true, he
   try { data = await res.json(); } catch { /* no body */ }
 
   if (!res.ok) {
-    throw new Error(data.message || `Request failed (${res.status})`);
+    const err = new Error(data.message || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
   }
   return data;
 }

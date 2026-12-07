@@ -38,7 +38,9 @@ const base = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_BYTES, files: 10 },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype && file.mimetype.startsWith("image/")) return cb(null, true);
+    const isImageMime = file.mimetype && file.mimetype.startsWith("image/");
+    const isImageExt = /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(file.originalname || "");
+    if (isImageMime || isImageExt) return cb(null, true);
     cb(new Error("Only image files can be uploaded"));
   },
 });
