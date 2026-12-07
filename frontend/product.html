@@ -25,6 +25,8 @@
 
 <footer id="site-footer" class="site-footer"></footer>
 
+<div class="mobile-buy-bar" id="mobile-buy-bar" style="display:none"></div>
+
 <script src="js/config.js"></script>
 <script src="js/api.js"></script>
 <script>
@@ -156,6 +158,22 @@
       qs("#qty-inc").addEventListener("click", () => { if (qty < maxQty) { qty += 1; render(); } });
       qs("#add-cart-btn").addEventListener("click", () => addCurrentToCart(false));
       qs("#buy-now-btn").addEventListener("click", () => addCurrentToCart(true));
+    }
+
+    // Sticky bottom action bar for mobile screens
+    const mb = qs("#mobile-buy-bar");
+    if (mb) {
+      document.body.classList.add("has-mobile-bar");
+      mb.style.display = "";
+      mb.innerHTML = soldOut
+        ? `<span class="mb-price">Sold Out</span><a href="${waLink(STORE_WHATSAPP_NUMBER, `Hi Nandini Unique, please notify me when "${product.name}" (${selectedSize}) is back in stock.`)}" target="_blank" class="btn btn-whatsapp">💬 Ask About Restock</a>`
+        : `<span class="mb-price">${money(nowPrice * qty)}</span>
+           <button type="button" class="btn btn-outline" id="mb-add">Add to Bag</button>
+           <button type="button" class="btn btn-gold" id="mb-buy">Buy Now →</button>`;
+      if (!soldOut) {
+        qs("#mb-add", mb).addEventListener("click", () => addCurrentToCart(false));
+        qs("#mb-buy", mb).addEventListener("click", () => addCurrentToCart(true));
+      }
     }
   }
 

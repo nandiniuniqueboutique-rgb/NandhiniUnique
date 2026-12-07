@@ -21,26 +21,26 @@
     </div>
   </div>
 
-  <div class="chip-bar" id="type-chips" style="margin-bottom:14px">
+  <div class="chip-bar chip-scroll" id="type-chips" style="margin-bottom:12px">
     <button type="button" class="chip active" data-type="">All</button>
     <button type="button" class="chip" data-type="Saree">Sarees</button>
     <button type="button" class="chip" data-type="Dress">Dresses</button>
     <button type="button" class="chip" data-type="Other">Other</button>
   </div>
 
-  <div class="chip-bar" id="category-chips" style="margin-bottom:16px"></div>
+  <div class="chip-bar chip-scroll" id="category-chips" style="margin-bottom:14px"></div>
 
-  <div class="row" style="margin-bottom:24px; flex-wrap:wrap; gap:10px;">
-    <input id="f-search" placeholder="Search name, fabric, colour..." class="btn btn-ghost" style="border:1px solid var(--line); width:220px; text-align:left; font-weight:400" />
-    <input id="f-category" list="category-suggestions" placeholder="Type / fabric (e.g. Kanjivaram)" class="btn btn-ghost" style="border:1px solid var(--line); width:200px; text-align:left; font-weight:400" />
+  <div class="filter-bar">
+    <input id="f-search" placeholder="Search name, fabric, colour..." class="filter-input search" />
+    <input id="f-category" list="category-suggestions" placeholder="Type / fabric (e.g. Kanjivaram)" class="filter-input cat" />
     <datalist id="category-suggestions"></datalist>
-    <select id="f-sort" class="btn btn-ghost" style="border:1px solid var(--line)">
+    <select id="f-sort" class="filter-input">
       <option value="">Sort: Newest</option>
       <option value="price_asc">Price: Low to High</option>
       <option value="price_desc">Price: High to Low</option>
     </select>
-    <input id="f-min" type="number" min="0" placeholder="Min ₹" class="btn btn-ghost" style="border:1px solid var(--line); width:95px; font-weight:400" />
-    <input id="f-max" type="number" min="0" placeholder="Max ₹" class="btn btn-ghost" style="border:1px solid var(--line); width:95px; font-weight:400" />
+    <input id="f-min" type="number" min="0" placeholder="Min ₹" class="filter-input price" />
+    <input id="f-max" type="number" min="0" placeholder="Max ₹" class="filter-input price" />
     <label class="row" style="gap:6px; font-size:.85rem; cursor:pointer">
       <input type="checkbox" id="f-instock" /> In stock only
     </label>
