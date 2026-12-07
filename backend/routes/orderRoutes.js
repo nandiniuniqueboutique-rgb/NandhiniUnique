@@ -423,6 +423,66 @@ router.put("/:id/cancel", protect, asyncHandler(async (req, res) => {
   res.json({ order });
 }));
 
+// PUT /api/orders/:id/details - admin removes unneeded order item, tracking/UTR detail, or history entry
+router.put("/:id/details", protect, adminOnly, asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id).populate("user", "name email phone");
+  if (!order) return res.status(404).json({ message: "Order not found" });
+
+  const { removeItemIndex, removeHistoryIndex, clearTrackingNote, clearTransactionId } = req.body;
+
+  if (Number.isInteger(removeItemIndex)) {
+    if (order.items.length <= 1) {
+      return res.status(400).json({ message: "Cannot remove the only item. Use Delete Order instead." });
+    }
+    const removed = order.items[removeItemIndex];
+    if (!removed) return res.status(400).json({ message: "Item not found on order" });
+
+    if (order.stockDeducted && removed.product) {
+      const product = await Product.findById(removed.product);
+      if (product) {
+        const qty = Math.max(1, Number(removed.quantity || 1));
+        const sizes = Array.isArray(product.sizeOptions) ? product.sizeOptions : [];
+        const opt = sizes.find((s) => s.size === removed.size);
+        if (opt && (sizes.some((s) => Number(s.stock || 0) > 0) || Number(product.stock || 0) <= 0)) {
+          opt.stock = Math.max(0, Number(opt.stock || 0) + qty);
+          product.stock = sizes.reduce((sum, s) => sum + Math.max(0, Number(s.stock || 0)), 0);
+        } else {
+          product.stock = Math.max(0, Number(product.stock || 0) + qty);
+        }
+        await product.save();
+      }
+    }
+
+    order.items.splice(removeItemIndex, 1);
+    order.itemsTotal = order.items.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1), 0);
+    order.shippingFee = order.itemsTotal >= 1500 ? 0 : 79;
+    order.totalAmount = Math.max(0, order.itemsTotal + order.shippingFee - Number(order.discountAmount || 0));
+  }
+
+  if (Number.isInteger(removeHistoryIndex)) {
+    if (order.statusHistory.length > 1 && order.statusHistory[removeHistoryIndex]) {
+      order.statusHistory.splice(removeHistoryIndex, 1);
+    }
+  }
+
+  if (clearTrackingNote) order.trackingNote = "";
+  if (clearTransactionId && order.payment) order.payment.transactionId = "";
+
+  await order.save();
+  res.json({ order });
+}));
+
+// DELETE /api/orders/admin/cleanup?status=Cancelled - bulk delete cancelled/returned orders
+router.delete("/admin/cleanup", protect, adminOnly, asyncHandler(async (req, res) => {
+  const status = ["Cancelled", "Returned"].includes(req.query.status) ? req.query.status : "Cancelled";
+  const targets = await Order.find({ orderStatus: status });
+  for (const order of targets) {
+    if (order.stockDeducted) await adjustOrderStock(order, +1);
+  }
+  const result = await Order.deleteMany({ orderStatus: status });
+  res.json({ deletedCount: result.deletedCount || 0, message: `Deleted ${result.deletedCount || 0} ${status} order(s)` });
+}));
+
 // DELETE /api/orders/:id - admin deletes a billing invoice / order record and restores stock if deducted
 router.delete("/:id", protect, adminOnly, asyncHandler(async (req, res) => {
   const order = await Order.findById(req.params.id);

@@ -14,12 +14,17 @@
   <main class="admin-main">
     <div class="toolbar">
       <div><span class="eyebrow">Fulfilment</span><h2 style="margin:0">Orders</h2></div>
-      <select id="status-filter" class="btn btn-ghost" style="border:1px solid var(--line)">
-        <option value="">All Statuses</option>
-        <option>Placed</option><option>Confirmed</option><option>Packed</option><option>Shipped</option>
-        <option>Out for Delivery</option><option>Delivered</option><option>Cancelled</option><option>Returned</option>
-      </select>
+      <div class="row" style="flex-wrap:wrap; gap:8px">
+        <input id="order-search" placeholder="Search #ID, name, phone..." class="filter-input search" />
+        <select id="status-filter" class="filter-input">
+          <option value="">All Statuses</option>
+          <option>Placed</option><option>Confirmed</option><option>Packed</option><option>Shipped</option>
+          <option>Out for Delivery</option><option>Delivered</option><option>Cancelled</option><option>Returned</option>
+        </select>
+        <button type="button" id="clear-cancelled-btn" class="btn btn-ghost btn-sm" title="Remove all Cancelled orders">Clear Cancelled</button>
+      </div>
     </div>
+    <p id="orders-count" class="hint" style="margin-top:0"></p>
     <div class="table-wrap card" style="padding:0">
       <table>
         <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr></thead>
@@ -30,7 +35,7 @@
 </div>
 
 <div class="modal-backdrop" id="order-modal">
-  <div class="modal" style="max-width:700px">
+  <div class="modal" style="max-width:740px">
     <button class="close-x" id="close-modal">✕</button>
     <div id="order-modal-body"></div>
   </div>
@@ -46,58 +51,115 @@
   let orders = [];
   const STATUSES = ["Placed","Confirmed","Packed","Shipped","Out for Delivery","Delivered","Cancelled","Returned"];
 
-  function img(path) { return safeImageUrl(path, "https://placehold.co/60x80/6e1e32/e8c874?text=NU"); }
+  function img(path) { return safeImageUrl(path, "https://placehold.co/60x80/6e1e32/e8c874?text=NU", { width: 120 }); }
+
+  function renderTable() {
+    const q = qs("#order-search").value.trim().toLowerCase();
+    const filtered = q
+      ? orders.filter(o => {
+          const shortId = o._id.slice(-6).toLowerCase();
+          const name = (o.user?.name || o.shippingAddress?.name || "").toLowerCase();
+          const phone = (o.user?.phone || o.shippingAddress?.phone || "").toLowerCase();
+          const inv = (o.invoiceNumber || "").toLowerCase();
+          return shortId.includes(q) || name.includes(q) || phone.includes(q) || inv.includes(q);
+        })
+      : orders;
+
+    qs("#orders-count").textContent = `${filtered.length} ${filtered.length === 1 ? "order" : "orders"}`;
+    qs("#order-rows").innerHTML = filtered.length ? filtered.map(o => {
+      const custName = o.user?.name || o.shippingAddress?.name || "Guest";
+      const custPhone = o.user?.phone || o.shippingAddress?.phone || "";
+      const shortId = o._id.slice(-6).toUpperCase();
+      return `
+      <tr>
+        <td><b>#${esc(shortId)}</b><br/><span class="muted" style="font-size:.78rem">${new Date(o.createdAt).toLocaleDateString("en-IN")}</span></td>
+        <td>${esc(custName)}${!o.user ? ` <span class="hint">(Guest)</span>` : ""}<br/><span class="muted" style="font-size:.78rem">${esc(custPhone)}</span></td>
+        <td>${money(o.totalAmount)}</td>
+        <td><span class="pill pay-${esc(o.payment.status)}">${esc(o.payment.status)}</span>${o.payment.transactionId ? `<br/><span class="muted" style="font-size:.75rem">Ref: ${esc(o.payment.transactionId)}</span>` : ""}</td>
+        <td><span class="${statusPillClass(o.orderStatus)}">${esc(o.orderStatus)}</span></td>
+        <td class="row" style="gap:6px; flex-wrap:wrap">
+          <a href="../invoice.html?id=${encodeURIComponent(o._id)}" target="_blank" class="btn btn-ghost btn-sm">🧾 Invoice</a>
+          <button type="button" class="btn btn-outline btn-sm manage-btn" data-id="${esc(o._id)}">Manage</button>
+          <button type="button" class="btn btn-danger btn-sm del-row-btn" data-id="${esc(o._id)}" data-short="${esc(shortId)}">Delete</button>
+        </td>
+      </tr>
+    `;
+    }).join("") : `<tr><td colspan="6" class="muted" style="padding:20px">No orders found.</td></tr>`;
+
+    qsa(".manage-btn").forEach(b => b.addEventListener("click", () => openOrder(b.dataset.id)));
+    qsa(".del-row-btn").forEach(b => b.addEventListener("click", () => deleteOrder(b.dataset.id, b.dataset.short)));
+  }
+
+  async function deleteOrder(id, shortId) {
+    if (!confirm(`Permanently delete order #${shortId}? This removes the order and billing invoice record.`)) return;
+    try {
+      await api(`/orders/${encodeURIComponent(id)}`, { method: "DELETE" });
+      qs("#order-modal").classList.remove("open");
+      loadOrders();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
 
   async function loadOrders() {
     const status = qs("#status-filter").value;
     qs("#order-rows").innerHTML = `<tr><td colspan="6" class="muted" style="padding:20px">Loading…</td></tr>`;
     try {
-      orders = (await api(`/orders/admin/all${status ? `?status=${status}` : ""}`)).orders;
-      qs("#order-rows").innerHTML = orders.length ? orders.map(o => {
-        const custName = o.user?.name || o.shippingAddress?.name || "Guest";
-        const custPhone = o.user?.phone || o.shippingAddress?.phone || "";
-        return `
-        <tr>
-          <td><b>#${esc(o._id.slice(-6).toUpperCase())}</b><br/><span class="muted" style="font-size:.78rem">${new Date(o.createdAt).toLocaleDateString("en-IN")}</span></td>
-          <td>${esc(custName)}${!o.user ? ` <span class="hint">(Guest)</span>` : ""}<br/><span class="muted" style="font-size:.78rem">${esc(custPhone)}</span></td>
-          <td>${money(o.totalAmount)}</td>
-          <td><span class="pill pay-${esc(o.payment.status)}">${esc(o.payment.status)}</span>${o.payment.transactionId ? `<br/><span class="muted" style="font-size:.75rem">Ref: ${esc(o.payment.transactionId)}</span>` : ""}</td>
-          <td><span class="${statusPillClass(o.orderStatus)}">${esc(o.orderStatus)}</span></td>
-          <td class="row" style="gap:6px">
-            <a href="../invoice.html?id=${encodeURIComponent(o._id)}" target="_blank" class="btn btn-ghost btn-sm">🧾 Invoice</a>
-            <button class="btn btn-outline btn-sm manage-btn" data-id="${esc(o._id)}">Manage</button>
-          </td>
-        </tr>
-      `;
-      }).join("") : `<tr><td colspan="6" class="muted" style="padding:20px">No orders found.</td></tr>`;
-      qsa(".manage-btn").forEach(b => b.addEventListener("click", () => openOrder(b.dataset.id)));
+      orders = (await api(`/orders/admin/all${status ? `?status=${encodeURIComponent(status)}` : ""}`)).orders;
+      renderTable();
     } catch (e) {
       qs("#order-rows").innerHTML = `<tr><td colspan="6" class="error-msg">${esc(e.message)}</td></tr>`;
     }
   }
 
+  async function updateOrderDetail(orderId, payload) {
+    try {
+      const { order: updated } = await api(`/orders/${encodeURIComponent(orderId)}/details`, { method: "PUT", body: payload });
+      const idx = orders.findIndex(x => x._id === orderId);
+      if (idx !== -1) orders[idx] = updated;
+      renderTable();
+      openOrder(orderId);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
   function openOrder(id) {
     const o = orders.find(x => x._id === id);
+    if (!o) return;
+    const shortId = o._id.slice(-6).toUpperCase();
     const custName = o.user?.name || o.shippingAddress?.name || "Guest";
     const custEmail = o.user?.email || o.customerEmail || "—";
     const custPhone = o.user?.phone || o.shippingAddress?.phone || "—";
     qs("#order-modal-body").innerHTML = `
       <div class="row between" style="flex-wrap:wrap; gap:8px">
-        <h3 style="margin:0">Order #${esc(o._id.slice(-6).toUpperCase())}</h3>
+        <h3 style="margin:0">Order #${esc(shortId)}</h3>
         <a href="../invoice.html?id=${encodeURIComponent(o._id)}" target="_blank" class="btn btn-gold btn-sm">🧾 View / Print Invoice</a>
       </div>
       <p class="muted">${esc(custName)} · ${esc(custEmail)} · ${esc(custPhone)}</p>
       <p class="muted">${esc(o.shippingAddress?.line1)}, ${esc(o.shippingAddress?.line2 || "")} ${esc(o.shippingAddress?.city)}, ${esc(o.shippingAddress?.state)} - ${esc(o.shippingAddress?.pincode)}</p>
 
       <div class="table-wrap"><table>
-        <thead><tr><th></th><th>Item</th><th>Size</th><th>Qty</th><th>Price</th></tr></thead>
-        <tbody>${o.items.map(it => `<tr><td><img src="${img(it.image)}" class="thumb-sm" onerror="this.onerror=null;this.src='https://placehold.co/60x80/6e1e32/e8c874?text=NU';" /></td><td>${esc(it.name)}</td><td>${esc(it.size)}</td><td>${it.quantity}</td><td>${money(it.price)}</td></tr>`).join("")}</tbody>
+        <thead><tr><th></th><th>Item</th><th>Size</th><th>Qty</th><th>Price</th><th></th></tr></thead>
+        <tbody>${o.items.map((it, idx) => `
+          <tr>
+            <td><img src="${img(it.image)}" class="thumb-sm" onerror="this.onerror=null;this.src='https://placehold.co/60x80/6e1e32/e8c874?text=NU';" /></td>
+            <td>${esc(it.name)}</td>
+            <td>${esc(it.size)}</td>
+            <td>${it.quantity}</td>
+            <td>${money(it.price)}</td>
+            <td>${o.items.length > 1 ? `<button type="button" class="btn btn-ghost btn-sm rm-item-btn" data-idx="${idx}" title="Remove unneeded item">✕</button>` : ""}</td>
+          </tr>`).join("")}
+        </tbody>
       </table></div>
       <div class="row between" style="font-weight:700; margin:10px 0"><span>Total</span><span>${money(o.totalAmount)}</span></div>
 
       <div class="card" style="background:var(--blush); margin-bottom:16px">
         <h4 style="margin-top:0; font-size:.92rem">Payment Verification</h4>
-        <p class="muted" style="margin:0 0 8px">Method: ${esc(o.payment.method)} · Reference/UTR entered: <b>${esc(o.payment.transactionId || "none yet")}</b></p>
+        <div class="row between" style="flex-wrap:wrap; gap:8px; margin-bottom:8px">
+          <p class="muted" style="margin:0">Method: ${esc(o.payment.method)} · Reference/UTR: <b>${esc(o.payment.transactionId || "none yet")}</b></p>
+          ${o.payment.transactionId ? `<button type="button" class="btn btn-ghost btn-sm" id="clear-utr-btn">Clear Ref</button>` : ""}
+        </div>
         <div class="row">
           <select id="pay-status-select">
             <option ${o.payment.status==="Pending"?"selected":""}>Pending</option>
@@ -114,20 +176,41 @@
         <div class="field"><label>New Status</label>
           <select id="status-select">${STATUSES.map(s => `<option ${s===o.orderStatus?"selected":""}>${s}</option>`).join("")}</select>
         </div>
-        <div class="field"><label>Tracking note (e.g. "At Mumbai hub, arriving tomorrow")</label><input id="tracking-note" value="${esc(o.trackingNote||"")}" /></div>
+        <div class="field">
+          <div class="row between"><label style="margin:0">Tracking note (e.g. "At Mumbai hub, arriving tomorrow")</label>${o.trackingNote ? `<button type="button" class="btn btn-ghost btn-sm" id="clear-track-btn" style="padding:2px 8px">Clear</button>` : ""}</div>
+          <input id="tracking-note" value="${esc(o.trackingNote||"")}" />
+        </div>
         <div class="field"><label>Internal note (optional)</label><input id="status-note" placeholder="e.g. Packed by Raju" /></div>
         <button class="btn btn-primary" id="save-status">Update & Notify Customer (Email + WhatsApp)</button>
         <div id="status-msg" class="hint" style="margin-top:8px"></div>
       </div>
 
       <h4 style="font-size:.9rem">History</h4>
-      <ul class="stack" style="gap:4px">
-        ${o.statusHistory.map(h => `<li class="muted" style="font-size:.82rem">• ${esc(h.status)} — ${new Date(h.at).toLocaleString("en-IN")}</li>`).join("")}
+      <ul class="stack" style="gap:6px">
+        ${o.statusHistory.map((h, idx) => `
+          <li class="row between muted" style="font-size:.82rem">
+            <span>• ${esc(h.status)} — ${new Date(h.at).toLocaleString("en-IN")}${h.note ? ` (${esc(h.note)})` : ""}</span>
+            ${o.statusHistory.length > 1 ? `<button type="button" class="btn btn-ghost btn-sm rm-hist-btn" data-idx="${idx}" style="padding:2px 7px; font-size:.72rem" title="Delete history entry">✕</button>` : ""}
+          </li>`).join("")}
       </ul>
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--line); display:flex; justify-content:flex-end">
         <button type="button" class="btn btn-danger btn-sm" id="delete-order-btn">Delete Order / Invoice</button>
       </div>
     `;
+
+    qsa(".rm-item-btn", qs("#order-modal-body")).forEach(b => b.addEventListener("click", () => {
+      if (!confirm("Remove this item from the order and recalculate the total?")) return;
+      updateOrderDetail(o._id, { removeItemIndex: Number(b.dataset.idx) });
+    }));
+    qsa(".rm-hist-btn", qs("#order-modal-body")).forEach(b => b.addEventListener("click", () => {
+      updateOrderDetail(o._id, { removeHistoryIndex: Number(b.dataset.idx) });
+    }));
+    if (qs("#clear-utr-btn")) {
+      qs("#clear-utr-btn").addEventListener("click", () => updateOrderDetail(o._id, { clearTransactionId: true }));
+    }
+    if (qs("#clear-track-btn")) {
+      qs("#clear-track-btn").addEventListener("click", () => updateOrderDetail(o._id, { clearTrackingNote: true }));
+    }
 
     qs("#save-payment").addEventListener("click", async () => {
       await api(`/orders/${o._id}/payment`, { method: "PUT", body: { status: qs("#pay-status-select").value } });
@@ -156,22 +239,25 @@
       }
     });
 
-    qs("#delete-order-btn").addEventListener("click", async () => {
-      if (!confirm(`Delete order #${o._id.slice(-6).toUpperCase()}? This removes the order and billing invoice record.`)) return;
-      try {
-        await api(`/orders/${encodeURIComponent(o._id)}`, { method: "DELETE" });
-        qs("#order-modal").classList.remove("open");
-        loadOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    });
-
+    qs("#delete-order-btn").addEventListener("click", () => deleteOrder(o._id, shortId));
     qs("#order-modal").classList.add("open");
   }
 
+  qs("#clear-cancelled-btn").addEventListener("click", async () => {
+    if (!confirm("Permanently delete all Cancelled orders?")) return;
+    try {
+      const res = await api("/orders/admin/cleanup?status=Cancelled", { method: "DELETE" });
+      alert(res.message);
+      loadOrders();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
   qs("#close-modal").addEventListener("click", () => qs("#order-modal").classList.remove("open"));
+  qs("#order-modal").addEventListener("click", (e) => { if (e.target === qs("#order-modal")) qs("#order-modal").classList.remove("open"); });
   qs("#status-filter").addEventListener("change", loadOrders);
+  qs("#order-search").addEventListener("input", renderTable);
   loadOrders();
 </script>
 </body>
