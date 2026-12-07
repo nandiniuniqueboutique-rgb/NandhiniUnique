@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const Product = require("../models/Product");
+const Offer = require("../models/Offer");
 const { protect, adminOnly } = require("../middleware/auth");
 const upload = require("../middleware/upload");
 const asyncHandler = require("../utils/asyncHandler");
@@ -16,6 +17,31 @@ function sanitizeProductImages(images = []) {
     const diskPath = path.join(__dirname, "..", img.replace(/^\/+/, ""));
     return fs.existsSync(diskPath);
   });
+}
+
+async function cleanupUnusedImages(urls = [], excludeProductId = null) {
+  const candidates = [...new Set((urls || []).filter((u) => typeof u === "string" && u.trim()))];
+  if (!candidates.length) return { attempted: 0, deleted: 0 };
+
+  const unused = [];
+  for (const url of candidates) {
+    const productFilter = excludeProductId ? { _id: { $ne: excludeProductId }, images: url } : { images: url };
+    const [inProduct, inOffer] = await Promise.all([
+      Product.exists(productFilter),
+      Offer.exists({ image: url }),
+    ]);
+    if (inProduct || inOffer) continue;
+
+    if (url.startsWith("/uploads/")) {
+      const diskPath = path.join(__dirname, "..", url.replace(/^\/+/, ""));
+      if (fs.existsSync(diskPath)) {
+        fs.promises.unlink(diskPath).catch(() => {});
+      }
+    } else {
+      unused.push(url);
+    }
+  }
+  return upload.deleteCloudinaryImages(unused);
 }
 
 function withSanitizedImages(product, { includePrivate = false } = {}) {
@@ -256,6 +282,7 @@ router.put("/:id", protect, adminOnly, upload.array("images", 6), asyncHandler(a
     payload.images = [...baseImages, ...newImages];
   }
 
+  const prevImages = Array.isArray(product.images) ? [...product.images] : [];
   Object.assign(product, payload);
   const newStock = Number(product.stock || 0);
   if (Number(product.uploadedStock || 0) === 0 && prevStock > 0) {
@@ -264,6 +291,12 @@ router.put("/:id", protect, adminOnly, upload.array("images", 6), asyncHandler(a
     product.uploadedStock = Number(product.uploadedStock || 0) + (newStock - prevStock);
   }
   await product.save();
+
+  const removedImages = prevImages.filter((u) => !(product.images || []).includes(u));
+  if (removedImages.length) {
+    await cleanupUnusedImages(removedImages, product._id);
+  }
+
   res.json({ product: withSanitizedImages(product, { includePrivate: true }) });
 }));
 
@@ -272,7 +305,14 @@ router.delete("/:id", protect, adminOnly, asyncHandler(async (req, res) => {
   if (req.query.permanent === "true") {
     const deleted = await Product.findByIdAndDelete(req.params.id);
     if (!deleted) return res.status(404).json({ message: "Product not found" });
-    return res.json({ deleted: true, message: "Product permanently deleted" });
+    const cleanup = await cleanupUnusedImages(deleted.images || [], deleted._id);
+    return res.json({
+      deleted: true,
+      cloudinaryCleanup: cleanup,
+      message: cleanup.deleted
+        ? `Product deleted and ${cleanup.deleted} photo(s) removed from Cloudinary`
+        : "Product permanently deleted",
+    });
   }
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ message: "Product not found" });

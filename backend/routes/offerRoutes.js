@@ -1,5 +1,6 @@
 const express = require("express");
 const Offer = require("../models/Offer");
+const Product = require("../models/Product");
 const { protect, adminOnly } = require("../middleware/auth");
 const upload = require("../middleware/upload");
 const asyncHandler = require("../utils/asyncHandler");
@@ -109,8 +110,18 @@ router.put("/:id", protect, adminOnly, upload.single("image"), asyncHandler(asyn
   }
   if (req.file) payload.image = req.file.path;
 
+  const prevImage = offer.image;
   Object.assign(offer, payload);
   await offer.save();
+
+  if (req.file && prevImage && prevImage !== offer.image) {
+    const [inProduct, inOffer] = await Promise.all([
+      Product.exists({ images: prevImage }),
+      Offer.exists({ _id: { $ne: offer._id }, image: prevImage }),
+    ]);
+    if (!inProduct && !inOffer) await upload.deleteCloudinaryImages([prevImage]);
+  }
+
   res.json({ offer });
 }));
 
@@ -118,6 +129,13 @@ router.put("/:id", protect, adminOnly, upload.single("image"), asyncHandler(asyn
 router.delete("/:id", protect, adminOnly, asyncHandler(async (req, res) => {
   const deleted = await Offer.findByIdAndDelete(req.params.id);
   if (!deleted) return res.status(404).json({ message: "Offer not found" });
+  if (deleted.image) {
+    const [inProduct, inOffer] = await Promise.all([
+      Product.exists({ images: deleted.image }),
+      Offer.exists({ image: deleted.image }),
+    ]);
+    if (!inProduct && !inOffer) await upload.deleteCloudinaryImages([deleted.image]);
+  }
   res.json({ message: "Offer deleted" });
 }));
 

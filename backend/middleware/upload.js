@@ -94,8 +94,49 @@ async function pushToCloudinary(req, res, next) {
   }
 }
 
+function extractCloudinaryPublicId(url) {
+  if (!url || typeof url !== "string") return null;
+  if (!/^https?:\/\/res\.cloudinary\.com\//i.test(url)) return null;
+  try {
+    const clean = url.split(/[?#]/)[0];
+    const marker = "/image/upload/";
+    const idx = clean.indexOf(marker);
+    if (idx === -1) return null;
+    let rest = decodeURIComponent(clean.slice(idx + marker.length));
+    // Strip optional transformation segments before version (`v123456/`)
+    const verMatch = rest.match(/(?:^|\/)v\d+\/(.+)$/);
+    if (verMatch) rest = verMatch[1];
+    // Strip file extension
+    return rest.replace(/\.[^./]+$/, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+async function deleteCloudinaryImages(urls = []) {
+  const list = Array.isArray(urls) ? urls : [urls];
+  const publicIds = [...new Set(list.map(extractCloudinaryPublicId).filter(Boolean))];
+  if (!publicIds.length || !ensureConfigured()) {
+    return { attempted: 0, deleted: 0 };
+  }
+  const results = await Promise.allSettled(
+    publicIds.map((pid) => cloudinary.uploader.destroy(pid, { resource_type: "image", invalidate: true }))
+  );
+  let deleted = 0;
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled" && (r.value?.result === "ok" || r.value?.result === "not found")) {
+      deleted += 1;
+    } else if (r.status === "rejected") {
+      console.error("Cloudinary delete failed for", publicIds[i], r.reason?.message || r.reason);
+    }
+  });
+  return { attempted: publicIds.length, deleted };
+}
+
 module.exports = {
   array: (field, max) => [wrap(base.array(field, max)), pushToCloudinary],
   single: (field) => [wrap(base.single(field)), pushToCloudinary],
   none: () => wrap(base.none()),
+  extractCloudinaryPublicId,
+  deleteCloudinaryImages,
 };
