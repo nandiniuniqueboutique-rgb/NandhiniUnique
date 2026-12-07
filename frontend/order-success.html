@@ -13,13 +13,14 @@
 <header id="site-header" class="site-header"></header>
 
 <main class="container section">
-  <div class="card center" style="max-width:560px; margin:0 auto; padding:44px 32px;">
+  <div class="card center" style="max-width:620px; margin:0 auto; padding:38px 28px;">
     <div style="font-size:3rem">🎉</div>
     <h2>Thank you for your order!</h2>
-    <p class="muted" id="order-id-line">Placing your order…</p>
-    <p class="muted">We'll update you as your saree is packed and shipped — via email and WhatsApp.</p>
-    <div class="row" style="justify-content:center; margin-top:20px">
-      <a href="my-orders.html" class="btn btn-primary">View My Orders</a>
+    <p class="muted" id="order-id-line">Order confirmed!</p>
+    <div id="order-details" style="text-align:left; margin-top:20px"></div>
+    <div class="row" style="justify-content:center; margin-top:22px; flex-wrap:wrap">
+      <a id="track-link" href="track-order.html" class="btn btn-primary">Track This Order</a>
+      <a id="my-orders-link" href="my-orders.html" class="btn btn-outline" style="display:none">View My Orders</a>
       <a href="shop.html" class="btn btn-outline">Continue Shopping</a>
     </div>
   </div>
@@ -33,8 +34,58 @@
   renderHeader("shop");
   renderFooter();
   renderWaFloat();
+
   const id = new URLSearchParams(window.location.search).get("id");
-  if (id) qs("#order-id-line").textContent = `Order reference: #${id.slice(-6).toUpperCase()}`;
+  const guestToken = sessionStorage.getItem("nu_guest_order_token");
+
+  async function loadOrderSummary() {
+    if (!id) return;
+    const shortId = id.slice(-6).toUpperCase();
+    qs("#order-id-line").innerHTML = `Order reference: <b>#${esc(shortId)}</b> <button type="button" id="copy-ref" class="btn btn-ghost btn-sm" style="padding:3px 9px; margin-left:6px">Copy ID</button>`;
+    qs("#copy-ref").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(shortId); } catch { /* ignore */ }
+      showToast(`Copied #${shortId}`);
+    });
+    qs("#track-link").href = `track-order.html?id=${encodeURIComponent(shortId)}`;
+
+    try {
+      const headers = guestToken ? { "x-order-token": guestToken } : {};
+      const { order: o } = await api(`/orders/${encodeURIComponent(id)}`, { headers });
+      const phone = o.shippingAddress?.phone || "";
+      qs("#track-link").href = `track-order.html?id=${encodeURIComponent(shortId)}${phone ? `&phone=${encodeURIComponent(phone)}` : ""}`;
+
+      qs("#order-details").innerHTML = `
+        <div class="card" style="background:var(--ivory); padding:16px">
+          <div class="row between" style="flex-wrap:wrap; margin-bottom:10px">
+            <span class="${statusPillClass(o.orderStatus)}">${esc(o.orderStatus)}</span>
+            <span class="pill pay-${esc(o.payment.status)}">Payment: ${esc(o.payment.status)} (${esc(o.payment.method)})</span>
+          </div>
+          ${o.items.map(it => `
+            <div class="row between" style="padding:6px 0; border-bottom:1px solid var(--line); font-size:.88rem">
+              <span>${esc(it.name)} <span class="muted">(${esc(it.size)} × ${it.quantity})</span></span>
+              <b>${money(it.price * it.quantity)}</b>
+            </div>
+          `).join("")}
+          <div class="row between" style="margin-top:10px; font-weight:700">
+            <span>Total</span><span>${money(o.totalAmount)}</span>
+          </div>
+          ${o.shippingAddress?.line1 ? `<p class="hint" style="margin:10px 0 0">Delivering to: ${esc(o.shippingAddress.name)}, ${esc(o.shippingAddress.line1)}, ${esc(o.shippingAddress.city)} - ${esc(o.shippingAddress.pincode)}</p>` : ""}
+          <div style="margin-top:14px">
+            <a href="${waLink(STORE_WHATSAPP_NUMBER, `Hi Nandini Unique, I just placed order #${shortId} for ${money(o.totalAmount)}.`)}" target="_blank" class="btn btn-whatsapp btn-sm btn-block">💬 Share Order #${esc(shortId)} on WhatsApp</a>
+          </div>
+        </div>
+      `;
+    } catch (e) {
+      qs("#order-details").innerHTML = `<p class="muted center">We'll update you as your order is packed and shipped — via email and WhatsApp.</p>`;
+    }
+  }
+
+  if (isLoggedIn()) {
+    const link = qs("#my-orders-link");
+    if (link) link.style.display = "inline-flex";
+  }
+
+  loadOrderSummary();
 </script>
 </body>
 </html>

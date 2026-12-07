@@ -4,6 +4,7 @@ const express = require("express");
 const Product = require("../models/Product");
 const { protect, adminOnly } = require("../middleware/auth");
 const upload = require("../middleware/upload");
+const asyncHandler = require("../utils/asyncHandler");
 
 const router = express.Router();
 
@@ -24,130 +25,218 @@ function withSanitizedImages(product) {
   return json;
 }
 
-// GET /api/products - public catalog with basic filtering + search
-router.get("/", async (req, res) => {
-  try {
-    const { q, category, type, minPrice, maxPrice, featured, sort } = req.query;
-    const filter = { isActive: true };
+function escapeRegex(str = "") {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
-    if (q) filter.name = { $regex: q, $options: "i" };
-    // Category is free text now, so match it as a partial/case-insensitive search
-    // rather than an exact value - "silk" should still find "Pure Silk", "Kanjivaram Silk", etc.
-    if (category) filter.category = { $regex: category, $options: "i" };
-    if (type) filter.productType = type;
-    if (featured === "true") filter.isFeatured = true;
-    if (minPrice || maxPrice) {
-      filter.basePrice = {};
-      if (minPrice) filter.basePrice.$gte = Number(minPrice);
-      if (maxPrice) filter.basePrice.$lte = Number(maxPrice);
+function effectiveBasePrice(product) {
+  const base = Number(product.basePrice || 0);
+  const disc = Math.min(100, Math.max(0, Number(product.discountPercent || 0)));
+  return Math.round(base * (1 - disc / 100));
+}
+
+function parseBool(val, fallback) {
+  if (typeof val === "boolean") return val;
+  if (val === "true") return true;
+  if (val === "false") return false;
+  return fallback;
+}
+
+function buildProductPayload(rawBody) {
+  const payload = {};
+  if (rawBody.name !== undefined) payload.name = String(rawBody.name).trim();
+  if (rawBody.description !== undefined) payload.description = String(rawBody.description);
+  if (rawBody.productType !== undefined && ["Saree", "Dress", "Other"].includes(rawBody.productType)) {
+    payload.productType = rawBody.productType;
+  }
+  if (rawBody.category !== undefined) payload.category = String(rawBody.category).trim();
+  if (rawBody.color !== undefined) payload.color = String(rawBody.color).trim();
+  if (rawBody.fabric !== undefined) payload.fabric = String(rawBody.fabric).trim();
+
+  if (rawBody.basePrice !== undefined) {
+    const bp = Number(rawBody.basePrice);
+    if (!Number.isFinite(bp) || bp < 0) throw Object.assign(new Error("Base price must be a non-negative number"), { status: 400 });
+    payload.basePrice = bp;
+  }
+  if (rawBody.discountPercent !== undefined) {
+    const dp = Number(rawBody.discountPercent);
+    payload.discountPercent = Number.isFinite(dp) ? Math.min(95, Math.max(0, dp)) : 0;
+  }
+  if (rawBody.stock !== undefined) {
+    const st = Number(rawBody.stock);
+    payload.stock = Number.isFinite(st) ? Math.max(0, Math.floor(st)) : 0;
+  }
+  if (rawBody.isFeatured !== undefined) payload.isFeatured = parseBool(rawBody.isFeatured, false);
+  if (rawBody.isActive !== undefined) payload.isActive = parseBool(rawBody.isActive, true);
+
+  if (rawBody.sizeOptions !== undefined) {
+    let sizes = rawBody.sizeOptions;
+    if (typeof sizes === "string" && sizes.length) {
+      sizes = JSON.parse(sizes);
     }
-
-    let query = Product.find(filter);
-    if (sort === "price_asc") query = query.sort({ basePrice: 1 });
-    else if (sort === "price_desc") query = query.sort({ basePrice: -1 });
-    else query = query.sort({ createdAt: -1 });
-
-    const products = await query;
-    res.json({ products: products.map(withSanitizedImages) });
-  } catch (err) {
-    res.status(500).json({ message: "Could not load products", error: err.message });
+    if (Array.isArray(sizes)) {
+      payload.sizeOptions = sizes
+        .filter((s) => s && String(s.size || "").trim())
+        .map((s) => ({
+          size: String(s.size).trim(),
+          priceModifier: Number.isFinite(Number(s.priceModifier)) ? Number(s.priceModifier) : 0,
+          stock: Number.isFinite(Number(s.stock)) ? Math.max(0, Math.floor(Number(s.stock))) : 0,
+        }));
+      const sumSizeStock = payload.sizeOptions.reduce((sum, s) => sum + s.stock, 0);
+      if (sumSizeStock > 0 && (!payload.stock || payload.stock === 0)) {
+        payload.stock = sumSizeStock;
+      }
+    }
   }
-});
 
-// GET /api/products/meta/categories - distinct category names already used, so the admin
-// form and shop filter can suggest them without restricting the seller to a fixed list
-router.get("/meta/categories", async (req, res) => {
-  try {
-    const categories = await Product.distinct("category", { category: { $ne: "" } });
-    res.json({ categories: categories.filter(Boolean).sort() });
-  } catch (err) {
-    res.status(500).json({ message: "Could not load categories", error: err.message });
+  if (rawBody.attributes !== undefined) {
+    let attrs = rawBody.attributes;
+    if (typeof attrs === "string" && attrs.length) {
+      attrs = JSON.parse(attrs);
+    }
+    if (attrs && typeof attrs === "object" && !Array.isArray(attrs)) {
+      payload.attributes = attrs;
+    }
   }
-});
+
+  return payload;
+}
+
+// GET /api/products - public catalog with filtering, search & effective-price sorting
+router.get("/", asyncHandler(async (req, res) => {
+  const { q, category, type, minPrice, maxPrice, featured, inStock, sort, limit } = req.query;
+  const filter = { isActive: true };
+
+  if (q && String(q).trim()) {
+    const rx = { $regex: escapeRegex(String(q).trim()), $options: "i" };
+    filter.$or = [
+      { name: rx },
+      { category: rx },
+      { fabric: rx },
+      { color: rx },
+      { description: rx },
+      { productType: rx },
+    ];
+  }
+  if (category && String(category).trim()) {
+    filter.category = { $regex: escapeRegex(String(category).trim()), $options: "i" };
+  }
+  if (type) filter.productType = type;
+  if (featured === "true") filter.isFeatured = true;
+
+  let products = (await Product.find(filter).sort({ createdAt: -1 })).map(withSanitizedImages);
+
+  const minP = minPrice !== undefined && minPrice !== "" ? Number(minPrice) : null;
+  const maxP = maxPrice !== undefined && maxPrice !== "" ? Number(maxPrice) : null;
+  if (minP !== null && Number.isFinite(minP)) {
+    products = products.filter((p) => effectiveBasePrice(p) >= minP);
+  }
+  if (maxP !== null && Number.isFinite(maxP)) {
+    products = products.filter((p) => effectiveBasePrice(p) <= maxP);
+  }
+
+  if (inStock === "true") {
+    products = products.filter((p) => {
+      if (Array.isArray(p.sizeOptions) && p.sizeOptions.length) {
+        return p.sizeOptions.some((s) => Number(s.stock) > 0) || Number(p.stock) > 0;
+      }
+      return Number(p.stock) > 0;
+    });
+  }
+
+  if (sort === "price_asc") {
+    products.sort((a, b) => effectiveBasePrice(a) - effectiveBasePrice(b));
+  } else if (sort === "price_desc") {
+    products.sort((a, b) => effectiveBasePrice(b) - effectiveBasePrice(a));
+  }
+
+  const lim = Number(limit);
+  if (Number.isInteger(lim) && lim > 0) {
+    products = products.slice(0, Math.min(200, lim));
+  }
+
+  res.json({ products });
+}));
+
+// GET /api/products/meta/categories - distinct active category names for suggestions & filter chips
+router.get("/meta/categories", asyncHandler(async (req, res) => {
+  const categories = await Product.distinct("category", { isActive: true, category: { $ne: "" } });
+  res.json({ categories: categories.filter(Boolean).sort() });
+}));
 
 // GET /api/products/admin/all - includes inactive/sold-out items, admin only
-router.get("/admin/all", protect, adminOnly, async (req, res) => {
+router.get("/admin/all", protect, adminOnly, asyncHandler(async (req, res) => {
   const products = await Product.find().sort({ createdAt: -1 });
   res.json({ products: products.map(withSanitizedImages) });
-});
+}));
 
 // GET /api/products/:id
-router.get("/:id", async (req, res) => {
-  try {
-    const product = await Product.findById(req.params.id);
-    if (!product) return res.status(404).json({ message: "Saree not found" });
-    res.json({ product: withSanitizedImages(product) });
-  } catch (err) {
-    res.status(404).json({ message: "Saree not found" });
-  }
-});
+router.get("/:id", asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) return res.status(404).json({ message: "Product not found" });
+  res.json({ product: withSanitizedImages(product) });
+}));
 
 // POST /api/products - create new saree listing (admin), up to 6 images
-router.post("/", protect, adminOnly, upload.array("images", 6), async (req, res) => {
+router.post("/", protect, adminOnly, upload.array("images", 6), asyncHandler(async (req, res) => {
+  let payload;
   try {
-    const body = { ...req.body };
-
-    ["sizeOptions", "attributes"].forEach((field) => {
-      if (typeof body[field] === "string" && body[field].length) {
-        try {
-          body[field] = JSON.parse(body[field]);
-        } catch {
-          /* leave as-is, will fail validation below if malformed */
-        }
-      }
-    });
-
-    if (req.files && req.files.length) {
-      // f.path is the permanent Cloudinary https URL set by middleware/upload.js
-      body.images = req.files.map((f) => f.path);
-    }
-
-    const product = await Product.create(body);
-    res.status(201).json({ product });
+    payload = buildProductPayload(req.body);
   } catch (err) {
-    res.status(400).json({ message: "Could not create listing", error: err.message });
+    return res.status(err.status || 400).json({ message: err.message });
   }
-});
+  if (!payload.name || payload.basePrice === undefined) {
+    return res.status(400).json({ message: "Product name and base price are required" });
+  }
+  if (req.files && req.files.length) {
+    payload.images = req.files.map((f) => f.path);
+  }
+  const product = await Product.create(payload);
+  res.status(201).json({ product: withSanitizedImages(product) });
+}));
 
 // PUT /api/products/:id - edit details, price, stock, add more photos later
-router.put("/:id", protect, adminOnly, upload.array("images", 6), async (req, res) => {
-  try {
-    const product = await Product.findById(req.params.id);
-    if (!product) return res.status(404).json({ message: "Saree not found" });
-
-    const body = { ...req.body };
-    ["sizeOptions", "attributes", "existingImages"].forEach((field) => {
-      if (typeof body[field] === "string" && body[field].length) {
-        try {
-          body[field] = JSON.parse(body[field]);
-        } catch {
-          delete body[field];
-        }
-      }
-    });
-
-    // Images already kept by the seller (existing ones they didn't remove), plus any newly
-    // uploaded files this request. This lets the admin panel remove individual photos.
-    const baseImages = Array.isArray(body.existingImages) ? body.existingImages : product.images;
-    const newImages = req.files && req.files.length ? req.files.map((f) => f.path) : [];
-    body.images = [...baseImages, ...newImages];
-    delete body.existingImages;
-
-    Object.assign(product, body);
-    await product.save();
-    res.json({ product });
-  } catch (err) {
-    res.status(400).json({ message: "Could not update listing", error: err.message });
-  }
-});
-
-// DELETE /api/products/:id - retire a design (soft delete keeps past orders intact)
-router.delete("/:id", protect, adminOnly, async (req, res) => {
+router.put("/:id", protect, adminOnly, upload.array("images", 6), asyncHandler(async (req, res) => {
   const product = await Product.findById(req.params.id);
-  if (!product) return res.status(404).json({ message: "Saree not found" });
-  product.isActive = false;
+  if (!product) return res.status(404).json({ message: "Product not found" });
+
+  let payload;
+  try {
+    payload = buildProductPayload(req.body);
+  } catch (err) {
+    return res.status(err.status || 400).json({ message: err.message });
+  }
+
+  let baseImages = product.images;
+  if (req.body.existingImages !== undefined) {
+    try {
+      const parsed = typeof req.body.existingImages === "string"
+        ? JSON.parse(req.body.existingImages)
+        : req.body.existingImages;
+      if (Array.isArray(parsed)) baseImages = parsed.filter((u) => typeof u === "string" && u.trim());
+    } catch {
+      /* keep existing */
+    }
+  }
+  const newImages = req.files && req.files.length ? req.files.map((f) => f.path) : [];
+  payload.images = [...baseImages, ...newImages];
+
+  Object.assign(product, payload);
   await product.save();
-  res.json({ message: "Listing removed from the storefront" });
-});
+  res.json({ product: withSanitizedImages(product) });
+}));
+
+// DELETE /api/products/:id - retire a design (soft delete keeps past orders intact), or restore if ?active=true
+router.delete("/:id", protect, adminOnly, asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+  if (!product) return res.status(404).json({ message: "Product not found" });
+  const nextActive = req.query.active === "true";
+  product.isActive = nextActive;
+  await product.save();
+  res.json({
+    product: withSanitizedImages(product),
+    message: nextActive ? "Listing restored to the storefront" : "Listing removed from the storefront",
+  });
+}));
 
 module.exports = router;

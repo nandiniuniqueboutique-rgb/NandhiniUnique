@@ -19,7 +19,7 @@
     <div class="field"><label>Password</label><input required type="password" name="password" /></div>
     <p id="login-error" class="error-msg"></p>
     <button class="btn btn-primary btn-block" type="submit">Log In</button>
-    <p class="hint center" style="margin-top:14px">New here? <a href="register.html" style="text-decoration:underline">Create an account</a></p>
+    <p class="hint center" style="margin-top:14px">New here? <a id="reg-link" href="register.html" style="text-decoration:underline">Create an account</a></p>
     <p class="hint center" style="margin-top:6px">Store owner? <a href="admin/login.html" style="text-decoration:underline">Admin Login</a></p>
   </form>
 </main>
@@ -33,6 +33,12 @@
   renderFooter();
   renderWaFloat();
 
+  const rawNext = new URLSearchParams(window.location.search).get("next") || "";
+  const safeNext = rawNext && !/^https?:|^\/\/|^javascript:/i.test(rawNext) ? rawNext : "";
+  if (safeNext) {
+    qs("#reg-link").href = `register.html?next=${encodeURIComponent(safeNext)}`;
+  }
+
   qs("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     qs("#login-error").textContent = "";
@@ -43,8 +49,8 @@
         body: { email: fd.get("email"), password: fd.get("password") },
       });
       saveSession(token, user);
-      const next = new URLSearchParams(window.location.search).get("next") || (user.role === "admin" ? "admin/dashboard.html" : "index.html");
-      window.location.href = next;
+      const dest = safeNext || (user.role === "admin" ? "admin/dashboard.html" : "index.html");
+      window.location.href = dest;
     } catch (err) {
       qs("#login-error").textContent = err.message;
     }

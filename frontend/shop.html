@@ -13,30 +13,39 @@
 <header id="site-header" class="site-header"></header>
 
 <main class="container section">
-  <div class="section-head">
+  <div class="section-head" style="margin-bottom:18px">
     <div>
       <span class="eyebrow">Our Collection</span>
-      <h2 id="page-title">All Sarees & Dresses</h2>
+      <h2 id="page-title" style="margin-bottom:4px">All Sarees & Dresses</h2>
+      <p id="result-count" class="hint" style="margin:0"></p>
     </div>
   </div>
 
+  <div class="chip-bar" id="type-chips" style="margin-bottom:14px">
+    <button type="button" class="chip active" data-type="">All</button>
+    <button type="button" class="chip" data-type="Saree">Sarees</button>
+    <button type="button" class="chip" data-type="Dress">Dresses</button>
+    <button type="button" class="chip" data-type="Other">Other</button>
+  </div>
+
+  <div class="chip-bar" id="category-chips" style="margin-bottom:16px"></div>
+
   <div class="row" style="margin-bottom:24px; flex-wrap:wrap; gap:10px;">
-    <select id="f-type" class="btn btn-ghost" style="border:1px solid var(--line)">
-      <option value="">All Types</option>
-      <option value="Saree">Sarees</option>
-      <option value="Dress">Dresses</option>
-      <option value="Other">Other</option>
-    </select>
-    <input id="f-category" list="category-suggestions" placeholder="Type / fabric (e.g. Kanjivaram, Anarkali)" class="btn btn-ghost" style="border:1px solid var(--line); width:220px" />
+    <input id="f-search" placeholder="Search name, fabric, colour..." class="btn btn-ghost" style="border:1px solid var(--line); width:220px; text-align:left; font-weight:400" />
+    <input id="f-category" list="category-suggestions" placeholder="Type / fabric (e.g. Kanjivaram)" class="btn btn-ghost" style="border:1px solid var(--line); width:200px; text-align:left; font-weight:400" />
     <datalist id="category-suggestions"></datalist>
     <select id="f-sort" class="btn btn-ghost" style="border:1px solid var(--line)">
       <option value="">Sort: Newest</option>
       <option value="price_asc">Price: Low to High</option>
       <option value="price_desc">Price: High to Low</option>
     </select>
-    <input id="f-min" type="number" placeholder="Min ₹" class="btn btn-ghost" style="border:1px solid var(--line); width:110px" />
-    <input id="f-max" type="number" placeholder="Max ₹" class="btn btn-ghost" style="border:1px solid var(--line); width:110px" />
-    <button class="btn btn-primary btn-sm" id="apply-filters">Apply</button>
+    <input id="f-min" type="number" min="0" placeholder="Min ₹" class="btn btn-ghost" style="border:1px solid var(--line); width:95px; font-weight:400" />
+    <input id="f-max" type="number" min="0" placeholder="Max ₹" class="btn btn-ghost" style="border:1px solid var(--line); width:95px; font-weight:400" />
+    <label class="row" style="gap:6px; font-size:.85rem; cursor:pointer">
+      <input type="checkbox" id="f-instock" /> In stock only
+    </label>
+    <button type="button" class="btn btn-primary btn-sm" id="apply-filters">Apply</button>
+    <button type="button" class="btn btn-ghost btn-sm" id="clear-filters" style="display:none">Clear</button>
   </div>
 
   <div class="grid cols-4" id="product-grid">
@@ -54,77 +63,114 @@
   renderWaFloat();
 
   const params = new URLSearchParams(window.location.search);
+  let selectedType = params.get("type") || "";
+  if (params.get("q")) qs("#f-search").value = params.get("q");
   if (params.get("category")) qs("#f-category").value = params.get("category");
-  if (params.get("type")) qs("#f-type").value = params.get("type");
-  if (params.get("q")) qs("#page-title").textContent = `Search results for "${params.get("q")}"`;
-  else if (params.get("type") === "Saree") qs("#page-title").textContent = "Sarees";
-  else if (params.get("type") === "Dress") qs("#page-title").textContent = "Dresses";
 
   let currentProducts = [];
 
-  function productCard(p) {
-    const price = Math.round(p.basePrice * (1 - (p.discountPercent||0)/100));
-    const img = safeImageUrl(p.images && p.images[0], "https://placehold.co/400x520/6e1e32/e8c874?text=Nandini+Unique");
-    return `
-      <div class="product-card">
-        <a href="product.html?id=${p._id}" class="card-link">
-          <div class="thumb">
-            ${p.discountPercent ? `<span class="discount-flag">${p.discountPercent}% OFF</span>` : ""}
-            <img src="${img}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='https://placehold.co/400x520/6e1e32/e8c874?text=Nandini+Unique';" />
-          </div>
-          <div class="body">
-            <span class="cat">${p.productType || ""}${p.category ? " · " + p.category : ""}</span>
-            <h3>${p.name}</h3>
-            <div class="price-row">
-              <span class="now">${money(price)}</span>
-              ${p.discountPercent ? `<span class="was">${money(p.basePrice)}</span>` : ""}
-            </div>
-          </div>
-        </a>
-        <div class="card-actions">
-          <button class="btn btn-gold btn-sm btn-block quick-order-btn" data-id="${p._id}">🛒 Quick Order</button>
-        </div>
-      </div>`;
+  function syncTypeChips() {
+    qsa("#type-chips .chip").forEach((c) => {
+      c.classList.toggle("active", c.dataset.type === selectedType);
+    });
   }
 
-  function wireQuickOrderButtons() {
-    qsa(".quick-order-btn").forEach(btn => btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      const product = currentProducts.find(p => p._id === btn.dataset.id);
-      if (product) openQuickOrder(product);
-    }));
+  function updateTitleAndClear() {
+    const qVal = qs("#f-search").value.trim();
+    const catVal = qs("#f-category").value.trim();
+    if (qVal) qs("#page-title").textContent = `Search results for "${qVal}"`;
+    else if (catVal) qs("#page-title").textContent = catVal;
+    else if (selectedType === "Saree") qs("#page-title").textContent = "Sarees";
+    else if (selectedType === "Dress") qs("#page-title").textContent = "Dresses";
+    else if (selectedType === "Other") qs("#page-title").textContent = "Other";
+    else qs("#page-title").textContent = "All Sarees & Dresses";
+
+    const hasFilters = Boolean(qVal || catVal || selectedType || qs("#f-sort").value || qs("#f-min").value || qs("#f-max").value || qs("#f-instock").checked);
+    qs("#clear-filters").style.display = hasFilters ? "inline-flex" : "none";
   }
 
   async function loadCategorySuggestions() {
     try {
       const { categories } = await api("/products/meta/categories", { auth: false });
-      qs("#category-suggestions").innerHTML = categories.map(c => `<option value="${c}"></option>`).join("");
+      qs("#category-suggestions").innerHTML = categories.map(c => `<option value="${esc(c)}"></option>`).join("");
+      if (categories.length) {
+        const curCat = qs("#f-category").value.trim().toLowerCase();
+        qs("#category-chips").innerHTML = categories.slice(0, 12).map((c) => {
+          const active = curCat && curCat === c.toLowerCase();
+          return `<button type="button" class="chip cat-chip ${active ? "active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`;
+        }).join("");
+        qsa(".cat-chip").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const clicked = btn.dataset.cat;
+            qs("#f-category").value = qs("#f-category").value.trim().toLowerCase() === clicked.toLowerCase() ? "" : clicked;
+            loadProducts();
+          });
+        });
+      }
     } catch (e) { /* optional */ }
   }
 
   async function loadProducts() {
+    updateTitleAndClear();
     const q = new URLSearchParams();
-    if (params.get("q")) q.set("q", params.get("q"));
-    if (qs("#f-category").value) q.set("category", qs("#f-category").value);
-    if (qs("#f-type").value) q.set("type", qs("#f-type").value);
+    if (qs("#f-search").value.trim()) q.set("q", qs("#f-search").value.trim());
+    if (qs("#f-category").value.trim()) q.set("category", qs("#f-category").value.trim());
+    if (selectedType) q.set("type", selectedType);
     if (qs("#f-sort").value) q.set("sort", qs("#f-sort").value);
     if (qs("#f-min").value) q.set("minPrice", qs("#f-min").value);
     if (qs("#f-max").value) q.set("maxPrice", qs("#f-max").value);
+    if (qs("#f-instock").checked) q.set("inStock", "true");
+
+    const curCat = qs("#f-category").value.trim().toLowerCase();
+    qsa(".cat-chip").forEach((btn) => btn.classList.toggle("active", curCat && btn.dataset.cat.toLowerCase() === curCat));
 
     qs("#product-grid").innerHTML = `<p class="muted">Loading products…</p>`;
     try {
       const { products } = await api(`/products?${q.toString()}`, { auth: false });
       currentProducts = products;
+      qs("#result-count").textContent = `${products.length} ${products.length === 1 ? "item" : "items"} found`;
       qs("#product-grid").innerHTML = products.length
-        ? products.map(productCard).join("")
-        : `<div class="empty-state" style="grid-column:1/-1"><div class="icon">🔍</div><p>No products matched your filters. Try widening your search.</p></div>`;
-      wireQuickOrderButtons();
+        ? products.map(renderProductCard).join("")
+        : `<div class="empty-state" style="grid-column:1/-1"><div class="icon">🔍</div><p>No products matched your filters. Try clearing or widening your search.</p><button type="button" class="btn btn-outline btn-sm" id="empty-clear">Show All Products</button></div>`;
+      if (qs("#empty-clear")) qs("#empty-clear").addEventListener("click", clearAllFilters);
+      wireProductCards(currentProducts, qs("#product-grid"));
     } catch (e) {
-      qs("#product-grid").innerHTML = `<p class="error-msg">Could not load products. Is the backend server running on port 5000?</p>`;
+      qs("#result-count").textContent = "";
+      qs("#product-grid").innerHTML = `<p class="error-msg">Could not load products. Please check your connection and try again.</p>`;
     }
   }
 
+  function clearAllFilters() {
+    selectedType = "";
+    qs("#f-search").value = "";
+    qs("#f-category").value = "";
+    qs("#f-sort").value = "";
+    qs("#f-min").value = "";
+    qs("#f-max").value = "";
+    qs("#f-instock").checked = false;
+    syncTypeChips();
+    loadProducts();
+  }
+
+  qsa("#type-chips .chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      selectedType = chip.dataset.type;
+      syncTypeChips();
+      loadProducts();
+    });
+  });
+
   qs("#apply-filters").addEventListener("click", loadProducts);
+  qs("#clear-filters").addEventListener("click", clearAllFilters);
+  qs("#f-sort").addEventListener("change", loadProducts);
+  qs("#f-instock").addEventListener("change", loadProducts);
+  ["#f-search", "#f-category", "#f-min", "#f-max"].forEach((sel) => {
+    qs(sel).addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); loadProducts(); }
+    });
+  });
+
+  syncTypeChips();
   loadCategorySuggestions();
   loadProducts();
 </script>

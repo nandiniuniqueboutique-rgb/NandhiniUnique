@@ -14,6 +14,7 @@
 
 <main class="container section" id="checkout-root">
   <h2>Checkout</h2>
+  <p class="muted">Preparing checkout…</p>
 </main>
 
 <footer id="site-footer" class="site-footer"></footer>
@@ -25,35 +26,132 @@
   renderFooter();
   renderWaFloat();
 
-  if (!isLoggedIn()) {
-    window.location.href = "login.html?next=checkout.html";
+  let coupon = null;
+  let payConfig = { razorpayEnabled: false, upiId: "nandiniunique@upi", upiName: "Nandini Unique" };
+  let selectedMethod = "UPI";
+  let pendingOrderId = null;
+  let guestOrderToken = null;
+
+  function itemMatchesOfferCategory(item, offerCategory) {
+    const target = String(offerCategory || "").trim().toLowerCase();
+    if (!target) return true;
+    const cat = String(item.category || "").trim().toLowerCase();
+    const type = String(item.productType || "").trim().toLowerCase();
+    return cat.includes(target) || type === target;
   }
 
-  const cart = getCart();
-  let coupon = null;
-
-  function subtotal() { return cart.reduce((s, c) => s + c.price * c.quantity, 0); }
-  function shippingFee() { return subtotal() >= 1500 ? 0 : 79; }
-  function discountAmount() { return coupon ? Math.round(subtotal() * coupon.discountPercent / 100) : 0; }
+  function subtotal() { return getCart().reduce((s, c) => s + c.price * c.quantity, 0); }
+  function shippingFee() { return subtotal() >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE; }
+  function discountAmount() {
+    if (!coupon) return 0;
+    const cart = getCart();
+    let eligible = subtotal();
+    if (coupon.appliesTo === "category" && coupon.category) {
+      eligible = cart
+        .filter((it) => itemMatchesOfferCategory(it, coupon.category))
+        .reduce((s, it) => s + it.price * it.quantity, 0);
+    }
+    return Math.round((eligible * (Number(coupon.discountPercent) || 0)) / 100);
+  }
   function total() { return Math.max(0, subtotal() + shippingFee() - discountAmount()); }
 
   function renderSummary() {
     const el = qs("#summary-box");
     if (!el) return;
+    const cart = getCart();
+    if (!cart.length) {
+      build();
+      return;
+    }
+    const sub = subtotal();
+    const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - sub);
+    const pct = Math.min(100, Math.round((sub / FREE_SHIPPING_THRESHOLD) * 100));
+    const disc = discountAmount();
+    const tot = total();
+
     el.innerHTML = `
-      <div class="row between"><span class="muted">Subtotal</span><span>${money(subtotal())}</span></div>
-      <div class="row between"><span class="muted">Shipping</span><span>${shippingFee() === 0 ? "Free" : money(shippingFee())}</span></div>
-      ${coupon ? `<div class="row between" style="color:var(--success)"><span>Coupon (${coupon.code})</span><span>-${money(discountAmount())}</span></div>` : ""}
+      <h3 style="font-size:1.1rem; margin-bottom:12px">Order Summary (${cart.reduce((s, c) => s + c.quantity, 0)})</h3>
+      <div class="shipping-meter">
+        ${remaining === 0
+          ? `<span style="color:var(--success); font-weight:600">✓ Free shipping unlocked!</span>`
+          : `Add <b>${money(remaining)}</b> more for <b>FREE shipping</b>`}
+        <div class="shipping-meter-bar"><div class="shipping-meter-fill" style="width:${pct}%"></div></div>
+      </div>
+
+      <div class="stack" style="gap:10px; margin-bottom:14px; max-height:280px; overflow-y:auto">
+        ${cart.map(c => `
+          <div class="row" style="align-items:center; gap:10px" data-sum-pid="${esc(c.productId)}" data-sum-size="${esc(c.size)}">
+            <img src="${safeImageUrl(c.image, "https://placehold.co/90x120/6e1e32/e8c874?text=NU")}" class="thumb-sm" style="width:46px;height:58px;flex-shrink:0" onerror="this.onerror=null;this.src='https://placehold.co/90x120/6e1e32/e8c874?text=NU';" />
+            <div style="flex:1; min-width:0">
+              <div style="font-size:.86rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis">${esc(c.name)}</div>
+              <div class="hint">${esc(c.size)} · ${money(c.price)} × ${c.quantity}</div>
+            </div>
+            <div style="text-align:right">
+              <div style="font-size:.88rem; font-weight:700">${money(c.price * c.quantity)}</div>
+              <div class="row" style="gap:4px; justify-content:flex-end; margin-top:2px">
+                <button type="button" class="btn btn-ghost btn-sm sum-dec" style="padding:1px 7px; font-size:.75rem">−</button>
+                <button type="button" class="btn btn-ghost btn-sm sum-inc" style="padding:1px 7px; font-size:.75rem">+</button>
+                <button type="button" class="btn btn-ghost btn-sm sum-rm" style="padding:1px 6px; font-size:.72rem" title="Remove">✕</button>
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+
       <hr style="border:none;border-top:1px solid var(--line); margin:12px 0" />
-      <div class="row between" style="font-weight:700; font-size:1.1rem"><span>Total to Pay</span><span>${money(total())}</span></div>
+      <div class="row between"><span class="muted">Subtotal</span><span>${money(sub)}</span></div>
+      <div class="row between" style="margin-top:6px"><span class="muted">Shipping</span><span>${shippingFee() === 0 ? "Free" : money(shippingFee())}</span></div>
+      ${coupon ? `<div class="row between" style="color:var(--success); margin-top:6px"><span>Coupon (${esc(coupon.code)})</span><span>-${money(disc)}</span></div>` : ""}
+      <hr style="border:none;border-top:1px solid var(--line); margin:12px 0" />
+      <div class="row between" style="font-weight:700; font-size:1.15rem"><span>Total to Pay</span><span>${money(tot)}</span></div>
     `;
-    const totalEl = qs("#upi-amount");
-    if (totalEl) totalEl.textContent = money(total());
-    const onlineEl = qs("#online-amount");
-    if (onlineEl) onlineEl.textContent = money(total());
+
+    qsa("[data-sum-pid]", el).forEach(row => {
+      const pid = row.dataset.sumPid;
+      const size = row.dataset.sumSize;
+      const item = cart.find(x => x.productId === pid && x.size === size);
+      qs(".sum-dec", row).addEventListener("click", () => {
+        if (!item) return;
+        pendingOrderId = null;
+        if (item.quantity <= 1) removeFromCart(pid, size);
+        else updateCartQty(pid, size, item.quantity - 1);
+        renderSummary();
+      });
+      qs(".sum-inc", row).addEventListener("click", () => {
+        if (!item) return;
+        pendingOrderId = null;
+        updateCartQty(pid, size, item.quantity + 1);
+        renderSummary();
+      });
+      qs(".sum-rm", row).addEventListener("click", () => {
+        pendingOrderId = null;
+        removeFromCart(pid, size);
+        renderSummary();
+      });
+    });
+
+    updatePayAmounts();
   }
 
-  let pendingOrderId = null; // online order created but not yet paid (allows "retry payment")
+  function updatePayAmounts() {
+    const amt = total();
+    const formatted = money(amt);
+    ["#upi-amount", "#online-amount", "#bank-amount"].forEach((sel) => {
+      const el = qs(sel);
+      if (el) el.textContent = formatted;
+    });
+    const upiDeepLink = qs("#upi-app-link");
+    if (upiDeepLink) {
+      const pa = encodeURIComponent(payConfig.upiId || "nandiniunique@upi");
+      const pn = encodeURIComponent(payConfig.upiName || "Nandini Unique");
+      const tn = encodeURIComponent("Nandini Unique Order");
+      upiDeepLink.href = `upi://pay?pa=${pa}&pn=${pn}&am=${amt}&cu=INR&tn=${tn}`;
+    }
+    const placeBtn = qs("#place-btn");
+    if (placeBtn && !placeBtn.disabled) {
+      placeBtn.textContent = selectedMethod === "Card/Online" ? `Pay ${formatted} Now` : `Place Order (${formatted})`;
+    }
+  }
 
   function loadRazorpay() {
     return new Promise((resolve, reject) => {
@@ -66,11 +164,10 @@
     });
   }
 
-  // Opens Razorpay, then asks our server to verify the payment. Resolves only when paid + verified.
-  async function payOnline(orderId, address) {
-    const rz = await api("/payments/razorpay/create", { method: "POST", body: { orderId } });
+  async function payOnline(orderId, address, email) {
+    const extraHeaders = guestOrderToken ? { "x-order-token": guestOrderToken } : {};
+    const rz = await api("/payments/razorpay/create", { method: "POST", body: { orderId }, headers: extraHeaders });
     await loadRazorpay();
-    const user = getUser();
     const maroon = getComputedStyle(document.documentElement).getPropertyValue("--maroon").trim() || "#7b1e3a";
     return new Promise((resolve, reject) => {
       const rzp = new window.Razorpay({
@@ -80,12 +177,13 @@
         name: "Nandini Unique",
         description: "Order #" + rz.shortId,
         order_id: rz.razorpayOrderId,
-        prefill: { name: address.name, contact: address.phone, email: user?.email || "" },
+        prefill: { name: address.name, contact: address.phone, email: email || "" },
         theme: { color: maroon },
         handler: async (resp) => {
           try {
             await api("/payments/razorpay/verify", {
               method: "POST",
+              headers: extraHeaders,
               body: {
                 orderId,
                 razorpay_order_id: resp.razorpay_order_id,
@@ -102,153 +200,327 @@
     });
   }
 
-  function build() {
+  async function applyCouponCode(rawCode, { silent = false } = {}) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code) return;
+    try {
+      const { offer } = await api(`/offers/validate/${encodeURIComponent(code)}`, { auth: false });
+      if (offer.appliesTo === "category" && offer.category) {
+        const hasMatch = getCart().some((it) => itemMatchesOfferCategory(it, offer.category));
+        if (!hasMatch) {
+          throw new Error(`Coupon ${offer.code} applies only to ${offer.category} items`);
+        }
+      }
+      coupon = offer;
+      saveCouponCode(offer.code);
+      qs("#coupon-input").value = offer.code;
+      qs("#coupon-msg").className = "success-msg";
+      qs("#coupon-msg").innerHTML = `Applied "${esc(offer.title)}" — ${offer.discountPercent}% off <button type="button" id="remove-coupon-btn" style="background:none;border:none;color:var(--danger);text-decoration:underline;font-size:.8rem;margin-left:8px">Remove</button>`;
+      qs("#remove-coupon-btn").addEventListener("click", () => {
+        coupon = null;
+        clearSavedCouponCode();
+        qs("#coupon-input").value = "";
+        qs("#coupon-msg").textContent = "";
+        renderSummary();
+      });
+      renderSummary();
+    } catch (e) {
+      coupon = null;
+      if (!silent) {
+        qs("#coupon-msg").className = "error-msg";
+        qs("#coupon-msg").textContent = e.message;
+      }
+      renderSummary();
+    }
+  }
+
+  async function loadAvailableOffers() {
+    try {
+      const { offers } = await api("/offers", { auth: false });
+      const coded = offers.filter(o => o.code);
+      const box = qs("#available-coupons");
+      if (!box || !coded.length) return;
+      box.innerHTML = `<span class="hint">Available offers:</span> ${coded.map(o =>
+        `<button type="button" class="chip offer-chip" data-code="${esc(o.code)}">${esc(o.code)} (${o.discountPercent}% off)</button>`
+      ).join("")}`;
+      qsa(".offer-chip", box).forEach(btn => {
+        btn.addEventListener("click", () => applyCouponCode(btn.dataset.code));
+      });
+    } catch (e) { /* optional */ }
+  }
+
+  function syncPaymentUI() {
+    qsa(".pay-option").forEach(label => {
+      const radio = qs("input[type='radio']", label);
+      label.classList.toggle("selected", radio && radio.value === selectedMethod);
+      if (radio) radio.checked = radio.value === selectedMethod;
+    });
+    if (qs("#online-block")) qs("#online-block").style.display = selectedMethod === "Card/Online" ? "block" : "none";
+    qs("#upi-block").style.display = selectedMethod === "UPI" ? "block" : "none";
+    qs("#bank-block").style.display = selectedMethod === "Bank Transfer" ? "block" : "none";
+    qs("#cod-block").style.display = selectedMethod === "Cash on Delivery" ? "block" : "none";
+    qs("#place-btn").textContent = selectedMethod === "Card/Online" ? `Pay ${money(total())} Now` : `Place Order (${money(total())})`;
+  }
+
+  function fillAddress(addr, user) {
+    const f = qs("#checkout-form");
+    if (!f) return;
+    if (user?.name && !f.name.value) f.name.value = user.name;
+    if (user?.email && !f.email.value) f.email.value = user.email;
+    if ((addr?.phone || user?.phone) && !f.phone.value) f.phone.value = addr?.phone || user?.phone || "";
+    if (addr) {
+      f.line1.value = addr.line1 || "";
+      f.line2.value = addr.line2 || "";
+      f.city.value = addr.city || "";
+      f.state.value = addr.state || "";
+      f.pincode.value = addr.pincode || "";
+      if (addr.phone) f.phone.value = addr.phone;
+    }
+  }
+
+  async function build() {
+    const cart = getCart();
     if (!cart.length) {
-      qs("#checkout-root").innerHTML = `<h2>Checkout</h2><div class="empty-state"><div class="icon">🛍️</div><p>Your cart is empty.</p><a href="shop.html" class="btn btn-primary">Browse Sarees</a></div>`;
+      qs("#checkout-root").innerHTML = `<h2>Checkout</h2><div class="empty-state"><div class="icon">🛍️</div><p>Your cart is empty.</p><a href="shop.html" class="btn btn-primary">Browse Sarees & Dresses</a></div>`;
       return;
     }
-    const user = getUser();
+
+    try {
+      payConfig = await api("/payments/config", { auth: false });
+    } catch (e) { /* use defaults */ }
+    selectedMethod = payConfig.razorpayEnabled ? "Card/Online" : "UPI";
+
+    let user = getUser();
+    if (isLoggedIn()) {
+      try {
+        const me = await api("/auth/me");
+        if (me.user) {
+          user = me.user;
+          localStorage.setItem("nu_user", JSON.stringify(user));
+        }
+      } catch (e) { /* token may be expired; fall back cleanly */ }
+    }
+
+    const savedAddrs = Array.isArray(user?.addresses) ? user.addresses : [];
+
     qs("#checkout-root").innerHTML = `
-      <h2>Checkout</h2>
+      <div class="section-head" style="margin-bottom:18px">
+        <div><span class="eyebrow">Express Checkout</span><h2 style="margin:0">Complete Your Order</h2></div>
+        ${!isLoggedIn()
+          ? `<a href="login.html?next=checkout.html" class="btn btn-outline btn-sm">Have an account? Log in</a>`
+          : `<span class="hint">Logged in as <b>${esc(user?.name || "")}</b></span>`}
+      </div>
+
       <div class="grid checkout-grid">
         <form id="checkout-form" class="stack">
           <div class="card">
-            <h3 style="font-size:1.05rem">Shipping Address</h3>
-            <div class="field"><label>Full Name</label><input required name="name" value="${user?.name || ''}" /></div>
-            <div class="field-row">
-              <div class="field"><label>Phone</label><input required name="phone" value="${user?.phone || ''}" /></div>
-              <div class="field"><label>Pincode</label><input required name="pincode" /></div>
+            <div class="row between" style="flex-wrap:wrap; margin-bottom:10px">
+              <h3 style="font-size:1.05rem; margin:0">1. Contact & Shipping Address</h3>
+              ${savedAddrs.length ? `<span class="hint">Saved address prefilled</span>` : ""}
             </div>
-            <div class="field"><label>Address Line 1</label><input required name="line1" /></div>
-            <div class="field"><label>Address Line 2 (optional)</label><input name="line2" /></div>
+            ${savedAddrs.length > 1 ? `
+              <div class="chip-bar" style="margin-bottom:14px">
+                ${savedAddrs.map((a, idx) => `<button type="button" class="chip saved-addr-btn" data-idx="${idx}">${esc(a.label || "Address " + (idx+1))}: ${esc(a.city || a.line1 || "")}</button>`).join("")}
+              </div>
+            ` : ""}
             <div class="field-row">
-              <div class="field"><label>City</label><input required name="city" /></div>
-              <div class="field"><label>State</label><input required name="state" /></div>
+              <div class="field"><label>Full Name *</label><input required name="name" value="${esc(user?.name || "")}" placeholder="Your full name" /></div>
+              <div class="field"><label>Mobile Number *</label><input required name="phone" type="tel" value="${esc(user?.phone || "")}" placeholder="10-digit WhatsApp / mobile no." /></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Email (for order updates) *</label><input required type="email" name="email" value="${esc(user?.email || "")}" placeholder="you@example.com" /></div>
+              <div class="field"><label>Pincode *</label><input required name="pincode" inputmode="numeric" pattern="[0-9]{6}" placeholder="6-digit pincode" /></div>
+            </div>
+            <div class="field"><label>Address Line 1 (House / Street) *</label><input required name="line1" placeholder="Flat, building, street name" /></div>
+            <div class="field"><label>Address Line 2 / Landmark (optional)</label><input name="line2" placeholder="Apartment, landmark" /></div>
+            <div class="field-row">
+              <div class="field"><label>City *</label><input required name="city" /></div>
+              <div class="field"><label>State *</label><input required name="state" /></div>
             </div>
           </div>
 
           <div class="card">
-            <h3 style="font-size:1.05rem">Coupon Code</h3>
+            <h3 style="font-size:1.05rem">2. Offer / Coupon Code</h3>
             <div class="row">
               <input id="coupon-input" placeholder="e.g. FESTIVE10" style="flex:1; padding:11px; border:1px solid var(--line); border-radius:4px" />
               <button type="button" id="apply-coupon" class="btn btn-outline btn-sm">Apply</button>
             </div>
-            <p id="coupon-msg" class="hint"></p>
+            <p id="coupon-msg" class="hint" style="margin-bottom:6px"></p>
+            <div id="available-coupons" class="chip-bar" style="margin-top:8px"></div>
           </div>
 
           <div class="card">
-            <h3 style="font-size:1.05rem">Payment</h3>
-            <div class="field">
-              <label>Payment Method</label>
-              <select name="method" id="pay-method">
-                <option value="Card/Online">Pay Online — UPI, Cards, Netbanking, Wallets</option>
-                <option value="UPI">UPI (QR Code)</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-                <option value="Cash on Delivery">Cash on Delivery</option>
-              </select>
+            <h3 style="font-size:1.05rem">3. Payment Method</h3>
+            <div class="pay-options">
+              ${payConfig.razorpayEnabled ? `
+                <label class="pay-option">
+                  <input type="radio" name="method" value="Card/Online" />
+                  <div>
+                    <b>Pay Online (UPI, Cards, Netbanking, Wallets)</b>
+                    <div class="hint">Instant automatic confirmation via Razorpay</div>
+                  </div>
+                </label>
+              ` : ""}
+              <label class="pay-option">
+                <input type="radio" name="method" value="UPI" />
+                <div>
+                  <b>UPI Transfer (GPay / PhonePe / Paytm)</b>
+                  <div class="hint">Pay to UPI ID and enter your 12-digit UTR / Transaction ID</div>
+                </div>
+              </label>
+              <label class="pay-option">
+                <input type="radio" name="method" value="Bank Transfer" />
+                <div>
+                  <b>Bank Transfer (NEFT / IMPS)</b>
+                  <div class="hint">Transfer directly and enter your reference number</div>
+                </div>
+              </label>
+              <label class="pay-option">
+                <input type="radio" name="method" value="Cash on Delivery" />
+                <div>
+                  <b>Cash on Delivery (COD)</b>
+                  <div class="hint">Pay when your saree arrives at your doorstep</div>
+                </div>
+              </label>
             </div>
-            <div id="online-block" class="card" style="background:var(--blush)">
-              <p style="margin:0">You will pay <b id="online-amount">₹0</b> securely through Razorpay (UPI, debit/credit cards, netbanking or wallets). Your order is confirmed as soon as the payment goes through.</p>
-            </div>
-            <div id="upi-block" class="card" style="background:var(--blush); display:none">
-              <p style="margin:0 0 8px">Scan this QR / pay to UPI ID <b>nandiniunique@upi</b> for <b id="upi-amount">₹0</b>, then enter the reference number below.</p>
-              <div style="width:150px;height:150px;background:#fff;border:1px dashed var(--maroon); display:flex; align-items:center; justify-content:center; margin-bottom:10px; font-size:.75rem; text-align:center; padding:8px;">
-                [ UPI QR code placeholder — replace with your real UPI QR image ]
+
+            ${payConfig.razorpayEnabled ? `
+              <div id="online-block" class="card" style="background:var(--blush); margin-top:12px">
+                <p style="margin:0">You will pay <b id="online-amount">₹0</b> securely through Razorpay. Your order is confirmed immediately once paid.</p>
               </div>
-              <div class="field"><label>Transaction ID / UTR Number</label><input name="transactionId" placeholder="e.g. 302516xxxxxx" /></div>
+            ` : ""}
+
+            <div id="upi-block" class="card" style="background:var(--blush); margin-top:12px; display:none">
+              <p style="margin:0 0 10px">Pay <b id="upi-amount">₹0</b> to UPI ID <b id="upi-id-text">${esc(payConfig.upiId)}</b></p>
+              <div class="row" style="flex-wrap:wrap; margin-bottom:12px">
+                <button type="button" id="copy-upi-btn" class="btn btn-outline btn-sm">Copy UPI ID</button>
+                <a id="upi-app-link" href="#" class="btn btn-gold btn-sm">Pay via UPI App →</a>
+              </div>
+              <div class="field" style="margin-bottom:0">
+                <label>Transaction ID / UTR Number *</label>
+                <input name="transactionId" id="upi-tx-input" placeholder="e.g. 402516xxxxxx (from your UPI app)" />
+              </div>
             </div>
-            <div id="bank-block" class="card" style="background:var(--blush); display:none">
-              <p style="margin:0 0 8px">Transfer <b id="bank-amount">₹0</b> to:<br/>A/c Name: Nandini Unique · A/c No: 000000000000 · IFSC: ABCD0123456</p>
-              <div class="field"><label>Transaction ID / UTR Number</label><input name="transactionIdBank" placeholder="e.g. 302516xxxxxx" /></div>
+
+            <div id="bank-block" class="card" style="background:var(--blush); margin-top:12px; display:none">
+              <p style="margin:0 0 10px">Transfer <b id="bank-amount">₹0</b> to:<br/>A/c Name: Nandini Unique · A/c No: 000000000000 · IFSC: ABCD0123456</p>
+              <div class="field" style="margin-bottom:0">
+                <label>Transaction ID / UTR Number *</label>
+                <input name="transactionIdBank" id="bank-tx-input" placeholder="e.g. 402516xxxxxx" />
+              </div>
+            </div>
+
+            <div id="cod-block" class="card" style="background:var(--blush); margin-top:12px; display:none">
+              <p style="margin:0">No advance payment required! Please keep the exact amount ready upon delivery.</p>
             </div>
           </div>
 
           <p id="order-error" class="error-msg"></p>
-          <button class="btn btn-primary btn-block" type="submit" id="place-btn">Pay Now</button>
+          <button class="btn btn-primary btn-block" type="submit" id="place-btn">Place Order</button>
         </form>
 
         <div class="card" id="summary-box"></div>
       </div>
     `;
 
-    renderSummary();
-
-    qs("#pay-method").addEventListener("change", (e) => {
-      qs("#online-block").style.display = e.target.value === "Card/Online" ? "block" : "none";
-      qs("#upi-block").style.display = e.target.value === "UPI" ? "block" : "none";
-      qs("#bank-block").style.display = e.target.value === "Bank Transfer" ? "block" : "none";
-      qs("#place-btn").textContent = e.target.value === "Card/Online" ? "Pay Now" : "Place Order";
+    if (savedAddrs.length) fillAddress(savedAddrs[0], user);
+    qsa(".saved-addr-btn").forEach(btn => {
+      btn.addEventListener("click", () => fillAddress(savedAddrs[Number(btn.dataset.idx)], user));
     });
 
-    // If the customer changes anything after an online order was created, start a fresh order
+    qs("#copy-upi-btn").addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(payConfig.upiId); } catch { /* ignore */ }
+      showToast(`Copied UPI ID: ${payConfig.upiId}`);
+    });
+
+    qsa("input[name='method']").forEach(radio => {
+      radio.addEventListener("change", (e) => {
+        selectedMethod = e.target.value;
+        syncPaymentUI();
+      });
+    });
+
     qs("#checkout-form").addEventListener("change", (ev) => {
-      if (ev.target.id !== "pay-method") pendingOrderId = null;
+      if (ev.target.name !== "method") pendingOrderId = null;
     });
 
-    qs("#apply-coupon").addEventListener("click", async () => {
-      const code = qs("#coupon-input").value.trim();
-      if (!code) return;
-      try {
-        const { offer } = await api(`/offers/validate/${code}`, { auth: false });
-        coupon = offer;
-        qs("#coupon-msg").className = "success-msg";
-        qs("#coupon-msg").textContent = `Applied "${offer.title}" — ${offer.discountPercent}% off`;
-        renderSummary();
-      } catch (e) {
-        coupon = null;
-        qs("#coupon-msg").className = "error-msg";
-        qs("#coupon-msg").textContent = e.message;
-        renderSummary();
-      }
+    qs("#apply-coupon").addEventListener("click", () => applyCouponCode(qs("#coupon-input").value));
+    qs("#coupon-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); applyCouponCode(qs("#coupon-input").value); }
     });
+
+    renderSummary();
+    syncPaymentUI();
+    loadAvailableOffers();
+
+    const preSaved = getSavedCouponCode();
+    if (preSaved) await applyCouponCode(preSaved, { silent: true });
 
     qs("#checkout-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       qs("#order-error").textContent = "";
       const fd = new FormData(e.target);
-      const method = fd.get("method");
-      const transactionId = method === "Bank Transfer" ? fd.get("transactionIdBank") : fd.get("transactionId");
+      const method = selectedMethod;
+      const transactionId = method === "Bank Transfer" ? String(fd.get("transactionIdBank") || "").trim() : String(fd.get("transactionId") || "").trim();
+
+      if ((method === "UPI" || method === "Bank Transfer") && transactionId.length < 4) {
+        qs("#order-error").textContent = "Please enter a valid Transaction ID / UTR number after completing the payment.";
+        (method === "UPI" ? qs("#upi-tx-input") : qs("#bank-tx-input")).focus();
+        return;
+      }
 
       const payload = {
-        items: cart.map(c => ({ product: c.productId, size: c.size, quantity: c.quantity })),
+        items: getCart().map(c => ({ product: c.productId, size: c.size, quantity: c.quantity })),
+        customerEmail: String(fd.get("email") || "").trim(),
         shippingAddress: {
-          name: fd.get("name"), phone: fd.get("phone"), line1: fd.get("line1"), line2: fd.get("line2"),
-          city: fd.get("city"), state: fd.get("state"), pincode: fd.get("pincode"),
+          name: fd.get("name"),
+          phone: fd.get("phone"),
+          line1: fd.get("line1"),
+          line2: fd.get("line2"),
+          city: fd.get("city"),
+          state: fd.get("state"),
+          pincode: fd.get("pincode"),
         },
-        payment: { method, transactionId: transactionId || "" },
+        payment: { method, transactionId },
         couponCode: coupon?.code || "",
-        discountAmount: discountAmount(),
-        shippingFee: shippingFee(),
       };
 
+      const btn = qs("#place-btn");
+      btn.disabled = true;
+      btn.textContent = "Placing order…";
+
       if (method === "Card/Online") {
-        const btn = qs("#place-btn");
-        btn.disabled = true;
-        btn.textContent = "Please wait…";
         try {
           if (!pendingOrderId) {
-            const { order } = await api("/orders", { method: "POST", body: payload });
-            pendingOrderId = order._id;
+            const res = await api("/orders", { method: "POST", body: payload });
+            pendingOrderId = res.order._id;
+            guestOrderToken = res.orderAccessToken || null;
+            if (guestOrderToken) sessionStorage.setItem("nu_guest_order_token", guestOrderToken);
           }
-          await payOnline(pendingOrderId, payload.shippingAddress);
-          localStorage.removeItem("nu_cart");
-          window.location.href = `order-success.html?id=${pendingOrderId}`;
+          await payOnline(pendingOrderId, payload.shippingAddress, payload.customerEmail);
+          saveCart([]);
+          clearSavedCouponCode();
+          window.location.href = `order-success.html?id=${encodeURIComponent(pendingOrderId)}`;
         } catch (err) {
           qs("#order-error").textContent = err.message === "PAYMENT_CANCELLED"
             ? "The payment was not completed. Your order is saved — tap “Pay Now” to try again."
             : err.message;
           btn.disabled = false;
-          btn.textContent = "Pay Now";
+          syncPaymentUI();
         }
         return;
       }
 
       try {
-        const { order } = await api("/orders", { method: "POST", body: payload });
-        localStorage.removeItem("nu_cart");
-        window.location.href = `order-success.html?id=${order._id}`;
+        const res = await api("/orders", { method: "POST", body: payload });
+        if (res.orderAccessToken) sessionStorage.setItem("nu_guest_order_token", res.orderAccessToken);
+        saveCart([]);
+        clearSavedCouponCode();
+        window.location.href = `order-success.html?id=${encodeURIComponent(res.order._id)}`;
       } catch (err) {
         qs("#order-error").textContent = err.message;
+        btn.disabled = false;
+        syncPaymentUI();
       }
     });
   }

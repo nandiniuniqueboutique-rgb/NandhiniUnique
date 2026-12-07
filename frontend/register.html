@@ -21,7 +21,7 @@
     <div class="field"><label>Password</label><input required type="password" name="password" minlength="6" /></div>
     <p id="reg-error" class="error-msg"></p>
     <button class="btn btn-primary btn-block" type="submit">Create Account</button>
-    <p class="hint center" style="margin-top:14px">Already have an account? <a href="login.html" style="text-decoration:underline">Log in</a></p>
+    <p class="hint center" style="margin-top:14px">Already have an account? <a id="login-link" href="login.html" style="text-decoration:underline">Log in</a></p>
   </form>
 </main>
 
@@ -34,6 +34,12 @@
   renderFooter();
   renderWaFloat();
 
+  const rawNext = new URLSearchParams(window.location.search).get("next") || "";
+  const safeNext = rawNext && !/^https?:|^\/\/|^javascript:/i.test(rawNext) ? rawNext : "";
+  if (safeNext) {
+    qs("#login-link").href = `login.html?next=${encodeURIComponent(safeNext)}`;
+  }
+
   qs("#register-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     qs("#reg-error").textContent = "";
@@ -44,7 +50,7 @@
         body: Object.fromEntries(fd.entries()),
       });
       saveSession(token, user);
-      window.location.href = "index.html";
+      window.location.href = safeNext || "index.html";
     } catch (err) {
       qs("#reg-error").textContent = err.message;
     }

@@ -176,7 +176,7 @@
   function renderExistingImages() {
     qs("#existing-images").innerHTML = existingImagesForEdit.map((img, i) => `
       <div style="position:relative">
-        <img src="${API_ORIGIN}${img}" style="width:60px;height:78px;object-fit:cover;border-radius:4px;border:1px solid var(--line)" />
+        <img src="${safeImageUrl(img)}" style="width:60px;height:78px;object-fit:cover;border-radius:4px;border:1px solid var(--line)" />
         <button type="button" data-i="${i}" class="rm-img" style="position:absolute; top:-6px; right:-6px; background:var(--danger); color:#fff; border:none; border-radius:50%; width:20px; height:20px; font-size:.7rem">✕</button>
       </div>
     `).join("");
@@ -242,27 +242,28 @@
       products = (await api("/products/admin/all")).products;
       qs("#product-rows").innerHTML = products.length ? products.map(p => `
         <tr>
-          <td><img src="${p.images[0] ? '${API_ORIGIN}'+p.images[0] : 'https://placehold.co/60x80/6e1e32/e8c874?text=NU'}" class="thumb-sm" /></td>
-          <td>${p.name}</td>
-          <td>${p.productType || ""}${p.category ? " · " + p.category : ""}</td>
+          <td><img src="${safeImageUrl(p.images && p.images[0], "https://placehold.co/60x80/6e1e32/e8c874?text=NU")}" class="thumb-sm" onerror="this.onerror=null;this.src='https://placehold.co/60x80/6e1e32/e8c874?text=NU';" /></td>
+          <td>${esc(p.name)}</td>
+          <td>${esc(p.productType || "")}${p.category ? " · " + esc(p.category) : ""}</td>
           <td>${money(p.basePrice)}${p.discountPercent ? ` <span class="muted">(-${p.discountPercent}%)</span>` : ""}</td>
           <td>${p.stock}</td>
           <td>${p.isActive ? '<span class="pill status-Delivered">Live</span>' : '<span class="pill status-Cancelled">Hidden</span>'}</td>
           <td class="row">
-            <button class="btn btn-outline btn-sm edit-btn" data-id="${p._id}">Edit</button>
-            <button class="btn btn-ghost btn-sm hide-btn" data-id="${p._id}">${p.isActive ? 'Hide' : 'Delete'}</button>
+            <button class="btn btn-outline btn-sm edit-btn" data-id="${esc(p._id)}">Edit</button>
+            <button class="btn btn-ghost btn-sm hide-btn" data-id="${esc(p._id)}" data-active="${p.isActive ? '1' : '0'}">${p.isActive ? 'Hide' : 'Restore'}</button>
           </td>
         </tr>
       `).join("") : `<tr><td colspan="7" class="muted" style="padding:20px">No products added yet. Click "+ Add New Saree / Dress" to get started.</td></tr>`;
 
       qsa(".edit-btn").forEach(b => b.addEventListener("click", () => openModal(products.find(p => p._id === b.dataset.id))));
       qsa(".hide-btn").forEach(b => b.addEventListener("click", async () => {
-        if (!confirm("Remove this saree from the storefront?")) return;
-        await api(`/products/${b.dataset.id}`, { method: "DELETE" });
+        const isCurrentlyActive = b.dataset.active === "1";
+        if (!confirm(isCurrentlyActive ? "Hide this listing from the storefront?" : "Restore this listing to the storefront?")) return;
+        await api(`/products/${b.dataset.id}${isCurrentlyActive ? "" : "?active=true"}`, { method: "DELETE" });
         loadProducts();
       }));
     } catch (e) {
-      qs("#product-rows").innerHTML = `<tr><td colspan="7" class="error-msg">${e.message}</td></tr>`;
+      qs("#product-rows").innerHTML = `<tr><td colspan="7" class="error-msg">${esc(e.message)}</td></tr>`;
     }
   }
   loadProducts();

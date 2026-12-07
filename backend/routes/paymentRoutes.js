@@ -15,8 +15,9 @@
 const express = require("express");
 const crypto = require("crypto");
 const Order = require("../models/Order");
-const { protect } = require("../middleware/auth");
+const { optionalProtect } = require("../middleware/auth");
 const { sendMail } = require("../utils/email");
+const { adjustOrderStock } = require("../utils/stock");
 
 const router = express.Router();
 const RZP_API = "https://api.razorpay.com/v1";
@@ -26,6 +27,15 @@ function getKeys() {
   const secret = process.env.RAZORPAY_KEY_SECRET;
   return id && secret ? { id, secret } : null;
 }
+
+// GET /api/payments/config - lets checkout know if online payment is enabled & UPI/bank details
+router.get("/config", (req, res) => {
+  res.json({
+    razorpayEnabled: Boolean(getKeys()),
+    upiId: process.env.STORE_UPI_ID || "nandiniunique@upi",
+    upiName: process.env.STORE_UPI_NAME || "Nandini Unique",
+  });
+});
 
 function safeEqual(a, b) {
   const A = Buffer.from(String(a || ""), "utf8");
@@ -68,12 +78,17 @@ async function markPaid(orderId, razorpayPaymentId, note) {
   ).populate("user", "name email phone");
 
   if (order) {
+    await adjustOrderStock(order, -1);
     const shortId = order._id.toString().slice(-6).toUpperCase();
-    sendMail({
-      to: order.user.email,
-      subject: `Payment received - Nandini Unique (#${shortId})`,
-      html: `<p>Hi ${order.user.name},</p><p>We received your payment of ₹${order.totalAmount} for order <b>#${shortId}</b>. Thank you for shopping with Nandini Unique! Your order is now being prepared.</p><p>You can track it anytime from "My Orders".</p>`,
-    });
+    const email = order.user?.email || order.customerEmail;
+    const name = order.user?.name || order.shippingAddress?.name || "Customer";
+    if (email) {
+      sendMail({
+        to: email,
+        subject: `Payment received - Nandini Unique (#${shortId})`,
+        html: `<p>Hi ${name},</p><p>We received your payment of ₹${order.totalAmount} for order <b>#${shortId}</b>. Thank you for shopping with Nandini Unique! Your order is now being prepared.</p><p>You can track it anytime from "My Orders" or "Track Order".</p>`,
+      });
+    }
   }
   return order; // null when it was already marked paid
 }
@@ -85,7 +100,13 @@ async function loadOwnOrder(req, res) {
   } catch (e) {
     /* bad id */
   }
-  if (!order || order.user.toString() !== req.user._id.toString()) {
+  if (!order) {
+    res.status(404).json({ message: "Order not found" });
+    return null;
+  }
+  const isUserOwner = req.user && order.user && order.user.toString() === req.user._id.toString();
+  const isGuestOwner = req.guestOrderId && req.guestOrderId === order._id.toString();
+  if (!isUserOwner && !isGuestOwner) {
     res.status(404).json({ message: "Order not found" });
     return null;
   }
@@ -93,7 +114,7 @@ async function loadOwnOrder(req, res) {
 }
 
 // POST /api/payments/razorpay/create  { orderId }
-router.post("/razorpay/create", protect, async (req, res) => {
+router.post("/razorpay/create", optionalProtect, async (req, res) => {
   try {
     if (!getKeys()) {
       return res.status(503).json({ message: "Online payment is not available right now. Please choose another payment method." });
@@ -148,7 +169,7 @@ router.post("/razorpay/create", protect, async (req, res) => {
 });
 
 // POST /api/payments/razorpay/verify  { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature }
-router.post("/razorpay/verify", protect, async (req, res) => {
+router.post("/razorpay/verify", optionalProtect, async (req, res) => {
   try {
     const keys = getKeys();
     if (!keys) return res.status(503).json({ message: "Online payment is not available right now." });

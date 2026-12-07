@@ -15,12 +15,12 @@
 <main class="container section">
   <div class="section-head"><div><span class="eyebrow">Where's my saree?</span><h2>Track Your Order</h2></div></div>
 
-  <div class="grid" style="grid-template-columns: 380px 1fr; align-items:flex-start; gap:30px">
+  <div class="track-grid">
     <form id="track-form" class="form-card" style="margin:0">
-      <div class="field"><label>Order ID</label><input required id="t-id" placeholder="Paste from your confirmation email" /></div>
-      <div class="field"><label>Phone Number used at checkout</label><input required id="t-phone" placeholder="10-digit phone number" /></div>
+      <div class="field"><label>Order Reference (#ABCDEF or Full ID)</label><input required id="t-id" placeholder="e.g. A1B2C3 or full Order ID" /></div>
+      <div class="field"><label>Phone Number used at checkout</label><input required id="t-phone" type="tel" placeholder="10-digit phone number" /></div>
       <button class="btn btn-primary btn-block" type="submit">Track Order</button>
-      <p class="hint" style="margin-top:10px">You can also just <a href="my-orders.html" style="text-decoration:underline">log in and view all your orders</a>.</p>
+      <p class="hint" style="margin-top:10px">You can also <a href="my-orders.html" style="text-decoration:underline">log in and view all your orders</a>.</p>
     </form>
     <div id="result-box"></div>
   </div>
@@ -35,32 +35,75 @@
   renderFooter();
   renderWaFloat();
 
-  qs("#track-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const id = qs("#t-id").value.trim();
-    const phone = qs("#t-phone").value.trim();
+  const STEPS = ["Placed", "Confirmed", "Packed", "Shipped", "Out for Delivery", "Delivered"];
+
+  function renderProgress(status) {
+    if (status === "Cancelled" || status === "Returned") {
+      return `<p class="error-msg" style="font-weight:600; margin:12px 0">This order is ${esc(status)}.</p>`;
+    }
+    const idx = STEPS.indexOf(status);
+    return `
+      <div class="order-progress">
+        ${STEPS.map((step, i) => {
+          const cls = i < idx ? "done" : i === idx ? "current" : "";
+          return `<div class="order-step ${cls}"><div class="dot">${i < idx ? "✓" : i + 1}</div><span>${step}</span></div>`;
+        }).join("")}
+      </div>`;
+  }
+
+  async function runTrack(id, phone) {
     qs("#result-box").innerHTML = `<p class="muted">Searching…</p>`;
     try {
-      const { order: o } = await api(`/orders/track/${id}?phone=${encodeURIComponent(phone)}`, { auth: false });
+      const cleanId = id.trim().replace(/^#/, "");
+      const { order: o } = await api(`/orders/track/${encodeURIComponent(cleanId)}?phone=${encodeURIComponent(phone.trim())}`, { auth: false });
+      const shortId = o._id.slice(-6).toUpperCase();
       qs("#result-box").innerHTML = `
         <div class="card">
-          <div class="row between" style="flex-wrap:wrap">
-            <h3 style="margin:0">Order #${o._id.slice(-6).toUpperCase()}</h3>
-            <span class="${statusPillClass(o.orderStatus)}">${o.orderStatus}</span>
+          <div class="row between" style="flex-wrap:wrap; gap:8px">
+            <h3 style="margin:0">Order #${esc(shortId)}</h3>
+            <span class="${statusPillClass(o.orderStatus)}">${esc(o.orderStatus)}</span>
           </div>
-          ${o.trackingNote ? `<p class="muted">📍 Current location/note: ${o.trackingNote}</p>` : ""}
+          ${renderProgress(o.orderStatus)}
+          ${o.trackingNote ? `<p class="muted" style="margin:8px 0">📍 Current update: <b>${esc(o.trackingNote)}</b></p>` : ""}
+
+          <h4 style="margin-top:16px; font-size:.9rem">Items</h4>
+          <div class="stack" style="gap:8px; margin-bottom:14px">
+            ${o.items.map(it => `
+              <div class="row between" style="font-size:.88rem">
+                <span>${esc(it.name)} <span class="muted">(${esc(it.size)} × ${it.quantity})</span></span>
+                <b>${money(it.price * it.quantity)}</b>
+              </div>
+            `).join("")}
+          </div>
+
           <h4 style="margin-top:16px; font-size:.9rem">Status Timeline</h4>
           <ul class="stack" style="gap:6px">
-            ${o.statusHistory.map(h => `<li class="muted" style="font-size:.85rem">• <b style="color:var(--ink)">${h.status}</b> — ${new Date(h.at).toLocaleString("en-IN")}</li>`).join("")}
+            ${o.statusHistory.map(h => `<li class="muted" style="font-size:.85rem">• <b style="color:var(--ink)">${esc(h.status)}</b> — ${new Date(h.at).toLocaleString("en-IN")}${h.note ? ` (${esc(h.note)})` : ""}</li>`).join("")}
           </ul>
-          <div class="row between" style="margin-top:16px; font-weight:700"><span>Total Amount</span><span>${money(o.totalAmount)}</span></div>
-          <div class="row between"><span class="muted">Payment Status</span><span class="pill pay-${o.payment.status}">${o.payment.status}</span></div>
+
+          <hr style="border:none;border-top:1px solid var(--line); margin:14px 0" />
+          <div class="row between" style="font-weight:700"><span>Total Amount</span><span>${money(o.totalAmount)}</span></div>
+          <div class="row between" style="margin-top:6px"><span class="muted">Payment (${esc(o.payment.method)})</span><span class="pill pay-${esc(o.payment.status)}">${esc(o.payment.status)}</span></div>
+          <div class="row" style="margin-top:16px; flex-wrap:wrap">
+            <a class="btn btn-whatsapp btn-sm" target="_blank" href="${waLink(STORE_WHATSAPP_NUMBER, `Hi Nandini Unique, I'd like an update on order #${shortId}.`)}">💬 Ask on WhatsApp</a>
+            <a class="btn btn-outline btn-sm" href="contact.html?order=${encodeURIComponent(o._id)}">Raise a Query</a>
+          </div>
         </div>
       `;
     } catch (err) {
-      qs("#result-box").innerHTML = `<p class="error-msg">${err.message}</p>`;
+      qs("#result-box").innerHTML = `<p class="error-msg">${esc(err.message)}</p>`;
     }
+  }
+
+  qs("#track-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    runTrack(qs("#t-id").value, qs("#t-phone").value);
   });
+
+  const p = new URLSearchParams(window.location.search);
+  if (p.get("id")) qs("#t-id").value = p.get("id");
+  if (p.get("phone")) qs("#t-phone").value = p.get("phone");
+  if (p.get("id") && p.get("phone")) runTrack(p.get("id"), p.get("phone"));
 </script>
 </body>
 </html>

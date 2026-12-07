@@ -34,7 +34,8 @@ const ORDER_STATUSES = [
 
 const orderSchema = new mongoose.Schema(
   {
-    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: false },
+    customerEmail: { type: String, default: "", lowercase: true, trim: true },
     items: [orderItemSchema],
 
     shippingAddress: {
@@ -71,6 +72,7 @@ const orderSchema = new mongoose.Schema(
     },
 
     trackingNote: { type: String, default: "" }, // free text like "At Mumbai hub" for the "where is it" question
+    stockDeducted: { type: Boolean, default: false },
     whatsappUpdatesSent: [{ status: String, at: Date }],
   },
   { timestamps: true }

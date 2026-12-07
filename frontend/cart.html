@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Your Cart — Nandini Unique</title>
+<title>Your Bag — Nandini Unique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css" />
@@ -13,7 +13,10 @@
 <header id="site-header" class="site-header"></header>
 
 <main class="container section">
-  <h2>Your Cart</h2>
+  <div class="section-head" style="margin-bottom:20px">
+    <div><span class="eyebrow">Shopping Bag</span><h2 style="margin:0">Your Cart</h2></div>
+    <a href="shop.html" class="btn btn-outline btn-sm">← Continue Shopping</a>
+  </div>
   <div id="cart-root"></div>
 </main>
 
@@ -26,61 +29,82 @@
   renderFooter();
   renderWaFloat();
 
-  function img(path) {
-    if (!path) return "https://placehold.co/120x160/6e1e32/e8c874?text=NU";
-    return /^https?:\/\//i.test(path) ? path : `${API_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
-  }
-
   function render() {
     const cart = getCart();
     if (!cart.length) {
-      qs("#cart-root").innerHTML = `<div class="empty-state"><div class="icon">🛍️</div><p>Your cart is empty.</p><a href="shop.html" class="btn btn-primary">Browse Sarees</a></div>`;
+      qs("#cart-root").innerHTML = `<div class="empty-state"><div class="icon">🛍️</div><p>Your shopping bag is empty.</p><a href="shop.html" class="btn btn-primary">Browse Sarees & Dresses</a></div>`;
       return;
     }
     const subtotal = cart.reduce((s, c) => s + c.price * c.quantity, 0);
+    const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+    const shipping = remaining === 0 ? 0 : STANDARD_SHIPPING_FEE;
+    const pct = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
 
     qs("#cart-root").innerHTML = `
-      <div class="grid" style="grid-template-columns: 2fr 1fr; align-items:flex-start; gap:30px;">
+      <div class="cart-grid">
         <div class="stack">
           ${cart.map(c => `
-            <div class="card row between" data-pid="${c.productId}" data-size="${c.size}">
-              <div class="row">
-                <img src="${img(c.image)}" class="thumb-sm" style="width:64px;height:84px" onerror="this.onerror=null;this.src='https://placehold.co/120x160/6e1e32/e8c874?text=NU';" />
+            <div class="card row between" style="flex-wrap:wrap; gap:14px" data-pid="${esc(c.productId)}" data-size="${esc(c.size)}">
+              <div class="row" style="flex:1; min-width:210px">
+                <a href="product.html?id=${encodeURIComponent(c.productId)}">
+                  <img src="${safeImageUrl(c.image, "https://placehold.co/120x160/6e1e32/e8c874?text=NU")}" class="thumb-sm" style="width:68px;height:88px" onerror="this.onerror=null;this.src='https://placehold.co/120x160/6e1e32/e8c874?text=NU';" />
+                </a>
                 <div>
-                  <h4 style="margin:0 0 4px; font-size:1rem">${c.name}</h4>
-                  <p class="meta muted" style="margin:0">Size: ${c.size}</p>
+                  <a href="product.html?id=${encodeURIComponent(c.productId)}" style="font-weight:600; font-size:1rem; display:block; margin-bottom:4px">${esc(c.name)}</a>
+                  <p class="meta muted" style="margin:0">Size: ${esc(c.size)}</p>
                   <p class="meta muted" style="margin:0">${money(c.price)} each</p>
                 </div>
               </div>
-              <div class="row">
-                <input type="number" min="1" max="10" value="${c.quantity}" class="qty-input" style="width:60px; padding:6px 8px; border:1px solid var(--line); border-radius:4px" />
-                <span class="now">${money(c.price * c.quantity)}</span>
-                <button class="btn btn-ghost btn-sm remove-btn">Remove</button>
+              <div class="row" style="gap:14px">
+                <div class="qty-stepper">
+                  <button type="button" class="qty-dec" aria-label="Decrease">−</button>
+                  <input type="text" readonly value="${c.quantity}" />
+                  <button type="button" class="qty-inc" aria-label="Increase">+</button>
+                </div>
+                <span class="now" style="min-width:74px; text-align:right; font-weight:700">${money(c.price * c.quantity)}</span>
+                <button type="button" class="btn btn-ghost btn-sm remove-btn">Remove</button>
               </div>
             </div>
           `).join("")}
         </div>
         <div class="card">
           <h3 style="font-size:1.1rem">Order Summary</h3>
+          <div class="shipping-meter">
+            ${remaining === 0
+              ? `<span style="color:var(--success); font-weight:600">✓ You unlocked FREE shipping!</span>`
+              : `Add <b>${money(remaining)}</b> more for <b>FREE shipping</b>`}
+            <div class="shipping-meter-bar"><div class="shipping-meter-fill" style="width:${pct}%"></div></div>
+          </div>
           <div class="row between"><span class="muted">Subtotal</span><span>${money(subtotal)}</span></div>
-          <div class="row between"><span class="muted">Shipping</span><span>${subtotal >= 1500 ? "Free" : money(79)}</span></div>
+          <div class="row between" style="margin-top:6px"><span class="muted">Shipping</span><span>${shipping === 0 ? "Free" : money(shipping)}</span></div>
           <hr style="border:none;border-top:1px solid var(--line); margin:12px 0" />
-          <div class="row between" style="font-weight:700"><span>Total</span><span>${money(subtotal + (subtotal >= 1500 ? 0 : 79))}</span></div>
-          <a href="checkout.html" class="btn btn-primary btn-block" style="margin-top:16px">Proceed to Checkout</a>
+          <div class="row between" style="font-weight:700; font-size:1.08rem"><span>Total</span><span>${money(subtotal + shipping)}</span></div>
+          <a href="checkout.html" class="btn btn-primary btn-block" style="margin-top:16px">Proceed to Checkout →</a>
+          <p class="hint center" style="margin:10px 0 0">Fast guest checkout available — no account needed</p>
         </div>
       </div>
     `;
 
-    qsa(".qty-input").forEach(inp => inp.addEventListener("change", (e) => {
-      const card = e.target.closest("[data-pid]");
-      updateCartQty(card.dataset.pid, card.dataset.size, Number(e.target.value));
-      render();
-    }));
-    qsa(".remove-btn").forEach(btn => btn.addEventListener("click", (e) => {
-      const card = e.target.closest("[data-pid]");
-      removeFromCart(card.dataset.pid, card.dataset.size);
-      render();
-    }));
+    qsa("[data-pid]", qs("#cart-root")).forEach(card => {
+      const pid = card.dataset.pid;
+      const size = card.dataset.size;
+      const item = cart.find(x => x.productId === pid && x.size === size);
+      qs(".qty-dec", card).addEventListener("click", () => {
+        if (!item) return;
+        if (item.quantity <= 1) removeFromCart(pid, size);
+        else updateCartQty(pid, size, item.quantity - 1);
+        render();
+      });
+      qs(".qty-inc", card).addEventListener("click", () => {
+        if (!item) return;
+        updateCartQty(pid, size, item.quantity + 1);
+        render();
+      });
+      qs(".remove-btn", card).addEventListener("click", () => {
+        removeFromCart(pid, size);
+        render();
+      });
+    });
   }
   render();
 </script>

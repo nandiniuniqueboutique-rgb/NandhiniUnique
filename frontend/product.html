@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Saree Details — Nandini Unique</title>
+<title>Product Details — Nandini Unique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css" />
@@ -12,8 +12,15 @@
 
 <header id="site-header" class="site-header"></header>
 
-<main class="container section" id="product-root">
-  <p class="muted">Loading saree details…</p>
+<main class="container section">
+  <div id="product-root"><p class="muted">Loading product details…</p></div>
+  <section id="related-section" style="margin-top:54px; display:none">
+    <div class="section-head">
+      <div><span class="eyebrow">You May Also Like</span><h2>Similar Pieces</h2></div>
+      <a href="shop.html" class="btn btn-outline btn-sm">Browse All →</a>
+    </div>
+    <div class="grid cols-4" id="related-grid"></div>
+  </section>
 </main>
 
 <footer id="site-footer" class="site-footer"></footer>
@@ -28,73 +35,108 @@
   const id = new URLSearchParams(window.location.search).get("id");
   let product = null;
   let selectedSize = null;
+  let qty = 1;
   let mainImgIndex = 0;
-
-  function currentPrice() {
-    if (!product) return 0;
-    const opt = product.sizeOptions.find(s => s.size === selectedSize);
-    const modifier = opt ? opt.priceModifier : 0;
-    return Math.round((product.basePrice + modifier) * (1 - (product.discountPercent||0)/100));
-  }
 
   function render() {
     const images = (product.images && product.images.length)
       ? product.images.map(i => safeImageUrl(i, "https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique"))
       : ["https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique"];
     const attrs = Object.entries(product.attributes || {});
+    const sizes = (product.sizeOptions && product.sizeOptions.length)
+      ? product.sizeOptions
+      : [{ size: "Free Size", priceModifier: 0, stock: product.stock || 0 }];
+
+    if (!selectedSize) selectedSize = defaultSizeForProduct(product);
+
+    const avail = stockForSize(product, selectedSize);
+    const soldOut = productIsSoldOut(product) || avail <= 0;
+    const maxQty = Math.min(10, Math.max(1, avail || 1));
+    if (qty > maxQty) qty = maxQty;
+
+    const nowPrice = priceForSize(product, selectedSize);
+    const origPrice = originalPriceForSize(product, selectedSize);
+    const savings = Math.max(0, origPrice - nowPrice);
+
+    document.title = `${product.name} — Nandini Unique`;
 
     qs("#product-root").innerHTML = `
-      <div class="grid cols-2" style="grid-template-columns: 1fr 1fr; align-items:flex-start; gap:44px;">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="index.html">Home</a> <span>/</span>
+        <a href="shop.html">Shop</a> <span>/</span>
+        ${product.productType ? `<a href="shop.html?type=${encodeURIComponent(product.productType)}">${esc(product.productType)}</a> <span>/</span>` : ""}
+        <span>${esc(product.name)}</span>
+      </nav>
+      <div class="product-detail-grid">
         <div>
-          <div class="thumb" style="border-radius:6px; overflow:hidden; border:1px solid var(--line); aspect-ratio:3/4;">
-            <img id="main-image" src="${images[mainImgIndex]}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" style="width:100%;height:100%;object-fit:cover" />
+          <div class="thumb" style="border-radius:6px; overflow:hidden; border:1px solid var(--line); aspect-ratio:3/4; background:var(--blush)">
+            <img id="main-image" src="${images[mainImgIndex]}" alt="${esc(product.name)}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" style="width:100%;height:100%;object-fit:cover" />
           </div>
-          <div class="row" style="margin-top:12px; flex-wrap:wrap;">
-            ${images.map((im, idx) => `<button class="thumb-swatch" data-idx="${idx}" style="border:2px solid ${idx===mainImgIndex?'var(--gold)':'var(--line)'}; padding:0; border-radius:4px; overflow:hidden; width:64px; height:80px; background:none;"><img src="${im}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" style="width:100%;height:100%;object-fit:cover"/></button>`).join("")}
-          </div>
+          ${images.length > 1 ? `
+            <div class="row" style="margin-top:12px; flex-wrap:wrap;">
+              ${images.map((im, idx) => `<button type="button" class="thumb-swatch" data-idx="${idx}" style="border:2px solid ${idx===mainImgIndex?'var(--gold)':'var(--line)'}; padding:0; border-radius:4px; overflow:hidden; width:64px; height:80px; background:none;"><img src="${im}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" style="width:100%;height:100%;object-fit:cover"/></button>`).join("")}
+            </div>
+          ` : ""}
         </div>
         <div>
-          <span class="cat">${product.productType || ""}${product.category ? " · " + product.category : ""}${product.fabric ? " · " + product.fabric : ""}</span>
-          <h1 style="font-size:1.7rem; margin:8px 0 6px">${product.name}</h1>
-          ${product.color ? `<p class="muted">Colour: <b>${product.color}</b></p>` : ""}
-          <div class="price-row" style="margin:14px 0">
-            <span class="now" id="price-display" style="font-size:1.6rem">${money(currentPrice())}</span>
-            ${product.discountPercent ? `<span class="was">${money(product.basePrice)}</span><span class="pill" style="background:var(--gold);color:var(--maroon-dark)">${product.discountPercent}% OFF</span>` : ""}
+          <span class="cat">${esc(product.productType || "")}${product.category ? " · " + esc(product.category) : ""}${product.fabric ? " · " + esc(product.fabric) : ""}</span>
+          <h1 style="font-size:1.75rem; margin:8px 0 6px">${esc(product.name)}</h1>
+          ${product.color ? `<p class="muted" style="margin:0 0 8px">Colour: <b>${esc(product.color)}</b></p>` : ""}
+
+          <div class="price-row" style="margin:14px 0 6px; align-items:center; flex-wrap:wrap">
+            <span class="now" id="price-display" style="font-size:1.7rem">${money(nowPrice)}</span>
+            ${product.discountPercent ? `<span class="was" id="was-display">${money(origPrice)}</span><span class="pill" style="background:var(--gold);color:var(--maroon-dark)">${product.discountPercent}% OFF · Save ${money(savings)}</span>` : ""}
           </div>
+          <p class="hint" style="margin:0 0 14px">
+            ${soldOut
+              ? `<span style="color:var(--danger); font-weight:600">Currently out of stock</span>`
+              : avail <= 3
+                ? `<span style="color:var(--danger); font-weight:600">Hurry! Only ${avail} left in ${esc(selectedSize)}</span>`
+                : `<span style="color:var(--success); font-weight:600">✓ In stock</span> · Free shipping on orders ₹1,500+`}
+          </p>
 
           <div class="field">
             <label>Select Size / Option</label>
-            <select id="size-select">
-              ${product.sizeOptions.map(s => `<option value="${s.size}" ${s.stock<=0?'disabled':''}>${s.size} ${s.priceModifier ? `(+${money(s.priceModifier)})` : ''} ${s.stock<=0?'— Out of stock':''}</option>`).join("")}
-            </select>
+            <div class="size-pills">
+              ${sizes.map(s => {
+                const sAvail = stockForSize(product, s.size);
+                const isSel = s.size === selectedSize;
+                return `<button type="button" class="size-pill ${isSel ? "selected" : ""}" data-size="${esc(s.size)}" ${sAvail <= 0 ? "disabled" : ""}>
+                  <span>${esc(s.size)}</span>
+                  ${s.priceModifier ? `<span class="size-mod">${s.priceModifier > 0 ? "+" : ""}${money(s.priceModifier)}</span>` : ""}
+                </button>`;
+              }).join("")}
+            </div>
           </div>
 
-          <div class="field">
-            <label>Quantity</label>
-            <input type="number" id="qty-input" value="1" min="1" max="10" style="width:90px" />
+          ${!soldOut ? `
+            <div class="field">
+              <label>Quantity</label>
+              <div class="qty-stepper">
+                <button type="button" id="qty-dec" ${qty <= 1 ? "disabled" : ""}>−</button>
+                <input type="text" id="qty-input" readonly value="${qty}" />
+                <button type="button" id="qty-inc" ${qty >= maxQty ? "disabled" : ""}>+</button>
+              </div>
+            </div>
+          ` : ""}
+
+          <div class="row" style="margin:18px 0 12px; flex-wrap:wrap">
+            ${soldOut
+              ? `<a href="${waLink(STORE_WHATSAPP_NUMBER, `Hi Nandini Unique, please notify me when "${product.name}" (${selectedSize}) is back in stock.`)}" target="_blank" class="btn btn-whatsapp btn-block">💬 Notify Me on WhatsApp</a>`
+              : `<button type="button" class="btn btn-primary" id="add-cart-btn" style="flex:1">Add to Bag</button>
+                 <button type="button" class="btn btn-gold" id="buy-now-btn" style="flex:1">Buy Now →</button>`}
           </div>
 
-          <div class="row" style="margin:18px 0 24px">
-            <button class="btn btn-primary" id="add-cart-btn">Add to Cart</button>
-            <button class="btn btn-gold" id="buy-now-btn">Buy Now</button>
-          </div>
-
-          <p id="add-msg" class="success-msg" style="display:none">Added to your cart!</p>
-
-          <div class="card" style="margin-bottom:18px">
+          <div class="card" style="margin:18px 0">
             <h4 style="margin-bottom:10px">Details</h4>
-            <p class="muted" style="margin:0 0 10px">${product.description || "No description provided."}</p>
-            ${attrs.length ? `<ul class="stack" style="gap:4px">${attrs.map(([k,v]) => `<li><b style="text-transform:capitalize">${k.replace(/([A-Z])/g,' $1')}:</b> ${typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v}</li>`).join("")}</ul>` : ""}
+            <p class="muted" style="margin:0 0 10px">${esc(product.description || "Handpicked by Nandini Unique.")}</p>
+            ${attrs.length ? `<ul class="stack" style="gap:4px">${attrs.map(([k,v]) => `<li><b style="text-transform:capitalize">${esc(k.replace(/([A-Z])/g,' $1'))}:</b> ${typeof v === 'boolean' ? (v ? 'Yes' : 'No') : esc(v)}</li>`).join("")}</ul>` : ""}
           </div>
 
-          <a id="ask-wa" href="#" target="_blank" class="btn btn-whatsapp btn-block">💬 Ask us about this saree on WhatsApp</a>
+          <a id="ask-wa" href="${waLink(STORE_WHATSAPP_NUMBER, `Hi, I'm interested in "${product.name}" (${selectedSize}, ${money(nowPrice)}). Could you share more details or help me order?`)}" target="_blank" class="btn btn-whatsapp btn-block">💬 Ask or Order on WhatsApp</a>
         </div>
       </div>
     `;
-
-    selectedSize = product.sizeOptions.find(s => s.stock > 0)?.size || product.sizeOptions[0]?.size;
-    qs("#size-select").value = selectedSize;
-    qs("#price-display").textContent = money(currentPrice());
 
     qsa(".thumb-swatch").forEach(btn => btn.addEventListener("click", () => {
       mainImgIndex = Number(btn.dataset.idx);
@@ -103,43 +145,65 @@
       btn.style.border = "2px solid var(--gold)";
     }));
 
-    qs("#size-select").addEventListener("change", (e) => {
-      selectedSize = e.target.value;
-      qs("#price-display").textContent = money(currentPrice());
-    });
+    qsa(".size-pill").forEach(btn => btn.addEventListener("click", () => {
+      selectedSize = btn.dataset.size;
+      qty = 1;
+      render();
+    }));
 
-    qs("#add-cart-btn").addEventListener("click", () => addCurrentToCart(false));
-    qs("#buy-now-btn").addEventListener("click", () => addCurrentToCart(true));
-
-    qs("#ask-wa").href = waLink(STORE_WHATSAPP_NUMBER, `Hi, I'm interested in "${product.name}" (₹${currentPrice()}). Could you share more details?`);
+    if (!soldOut) {
+      qs("#qty-dec").addEventListener("click", () => { if (qty > 1) { qty -= 1; render(); } });
+      qs("#qty-inc").addEventListener("click", () => { if (qty < maxQty) { qty += 1; render(); } });
+      qs("#add-cart-btn").addEventListener("click", () => addCurrentToCart(false));
+      qs("#buy-now-btn").addEventListener("click", () => addCurrentToCart(true));
+    }
   }
 
   function addCurrentToCart(goToCheckout) {
-    const qty = Math.max(1, Number(qs("#qty-input").value || 1));
+    const avail = stockForSize(product, selectedSize);
     addToCart({
       productId: product._id,
       name: product.name,
-      image: product.images[0] || "",
+      image: (product.images && product.images[0]) || "",
       size: selectedSize,
-      price: currentPrice(),
+      price: priceForSize(product, selectedSize),
       quantity: qty,
+      category: product.category || "",
+      productType: product.productType || "",
+      maxStock: avail,
     });
     if (goToCheckout) {
       window.location.href = "checkout.html";
     } else {
-      qs("#add-msg").style.display = "block";
-      setTimeout(() => qs("#add-msg").style.display = "none", 2000);
+      showToast(`Added "${product.name}" to bag`, {
+        actionLabel: "View Bag / Checkout",
+        onAction: openCartDrawer,
+      });
     }
   }
 
-  async function load() {
-    if (!id) { qs("#product-root").innerHTML = `<p class="error-msg">No saree specified.</p>`; return; }
+  async function loadRelated() {
     try {
-      const res = await api(`/products/${id}`, { auth: false });
+      const q = product.productType ? `?type=${encodeURIComponent(product.productType)}` : "";
+      const { products } = await api(`/products${q}`, { auth: false });
+      const related = products.filter(p => p._id !== product._id).slice(0, 4);
+      if (related.length) {
+        qs("#related-section").style.display = "block";
+        qs("#related-grid").innerHTML = related.map(renderProductCard).join("");
+        wireProductCards(related, qs("#related-grid"));
+      }
+    } catch (e) { /* optional */ }
+  }
+
+  async function load() {
+    if (!id) { qs("#product-root").innerHTML = `<p class="error-msg">No product specified. <a href="shop.html" style="text-decoration:underline">Browse our collection</a></p>`; return; }
+    try {
+      const res = await api(`/products/${encodeURIComponent(id)}`, { auth: false });
       product = res.product;
       render();
+      loadRelated();
     } catch (e) {
-      qs("#product-root").innerHTML = `<p class="error-msg">Could not load this saree. It may have been removed.</p>`;
+      qs("#product-root").innerHTML = `<p class="error-msg">Could not load this product. It may have been removed. <a href="shop.html" style="text-decoration:underline">Back to Shop</a></p>`;
     }
   }
   load();

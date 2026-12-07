@@ -29,6 +29,27 @@
 <div id="offer-strip"></div>
 
 <main>
+  <section class="container" style="padding-top:24px">
+    <div class="grid cols-4" style="gap:12px">
+      <div class="card" style="padding:14px 16px; display:flex; align-items:center; gap:10px">
+        <span style="font-size:1.3rem">🚚</span>
+        <div><b style="font-size:.86rem">Free Shipping</b><div class="hint">On orders ₹1,500+</div></div>
+      </div>
+      <div class="card" style="padding:14px 16px; display:flex; align-items:center; gap:10px">
+        <span style="font-size:1.3rem">⚡</span>
+        <div><b style="font-size:.86rem">Quick Checkout</b><div class="hint">No sign-up required</div></div>
+      </div>
+      <div class="card" style="padding:14px 16px; display:flex; align-items:center; gap:10px">
+        <span style="font-size:1.3rem">💳</span>
+        <div><b style="font-size:.86rem">UPI, Cards & COD</b><div class="hint">Flexible payment</div></div>
+      </div>
+      <div class="card" style="padding:14px 16px; display:flex; align-items:center; gap:10px">
+        <span style="font-size:1.3rem">💬</span>
+        <div><b style="font-size:.86rem">WhatsApp Support</b><div class="hint">Instant drape & size help</div></div>
+      </div>
+    </div>
+  </section>
+
   <section class="section container">
     <div class="section-head">
       <div>
@@ -94,7 +115,7 @@
     try {
       const { categories } = await api("/products/meta/categories", { auth: false });
       qs("#category-pills").innerHTML = categories.map(c =>
-        `<a href="shop.html?category=${encodeURIComponent(c)}" class="btn btn-outline btn-sm">${c}</a>`
+        `<a href="shop.html?category=${encodeURIComponent(c)}" class="chip">${esc(c)}</a>`
       ).join("");
     } catch (e) { /* optional, fail silently */ }
   }
@@ -106,55 +127,23 @@
       const el = document.createElement("div");
       if (offers.length) {
         el.className = "offer-strip";
-        el.innerHTML = `<div class="container">${offers.map(o => `<span>🎉 ${o.title}${o.code ? ` — use code <b>${o.code}</b>` : ""} (${o.discountPercent}% off)</span>`).join("")}</div>`;
+        el.innerHTML = `<div class="container">${offers.map(o => `<a href="offers.html">🎉 ${esc(o.title)}${o.code ? ` — use code <b>${esc(o.code)}</b>` : ""} (${o.discountPercent}% off) →</a>`).join("")}</div>`;
         qs("#offer-strip").appendChild(el);
       }
     } catch (e) { /* offers are optional, fail silently on homepage */ }
   }
 
   let featuredProducts = [];
-  function productCard(p) {
-    const price = Math.round(p.basePrice * (1 - (p.discountPercent||0)/100));
-    const img = safeImageUrl(p.images && p.images[0], "https://placehold.co/400x520/6e1e32/e8c874?text=Nandini+Unique");
-    return `
-      <div class="product-card">
-        <a href="product.html?id=${p._id}" class="card-link">
-          <div class="thumb">
-            ${p.discountPercent ? `<span class="discount-flag">${p.discountPercent}% OFF</span>` : ""}
-            <img src="${img}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='https://placehold.co/400x520/6e1e32/e8c874?text=Nandini+Unique';" />
-          </div>
-          <div class="body">
-            <span class="cat">${p.productType || ""}${p.category ? " · " + p.category : ""}</span>
-            <h3>${p.name}</h3>
-            <div class="price-row">
-              <span class="now">${money(price)}</span>
-              ${p.discountPercent ? `<span class="was">${money(p.basePrice)}</span>` : ""}
-            </div>
-          </div>
-        </a>
-        <div class="card-actions">
-          <button class="btn btn-gold btn-sm btn-block quick-order-btn" data-id="${p._id}">🛒 Quick Order</button>
-        </div>
-      </div>`;
-  }
-
-  function wireQuickOrderButtons(list) {
-    qsa(".quick-order-btn").forEach(btn => btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      const product = list.find(p => p._id === btn.dataset.id);
-      if (product) openQuickOrder(product);
-    }));
-  }
 
   async function loadFeatured() {
     try {
       const { products } = await api("/products?featured=true", { auth: false });
       const list = products.length ? products : (await api("/products", { auth: false })).products;
       featuredProducts = list.slice(0,8);
-      qs("#featured-grid").innerHTML = featuredProducts.map(productCard).join("") || `<p class="muted">No sarees added yet — check back soon!</p>`;
-      wireQuickOrderButtons(featuredProducts);
+      qs("#featured-grid").innerHTML = featuredProducts.map(renderProductCard).join("") || `<p class="muted">No sarees added yet — check back soon!</p>`;
+      wireProductCards(featuredProducts, qs("#featured-grid"));
     } catch (e) {
-      qs("#featured-grid").innerHTML = `<p class="error-msg">Could not load sarees. Is the backend server running on port 5000?</p>`;
+      qs("#featured-grid").innerHTML = `<p class="error-msg">Could not load sarees. Please check your connection or try refreshing.</p>`;
     }
   }
 
