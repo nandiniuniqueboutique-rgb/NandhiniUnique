@@ -13,7 +13,7 @@ const multer = require("multer");
 const { v2: cloudinary } = require("cloudinary");
 
 const FOLDER = process.env.CLOUDINARY_FOLDER || "nandini-unique/products";
-const MAX_FILE_BYTES = 8 * 1024 * 1024; // 8 MB per photo
+const MAX_FILE_BYTES = 12 * 1024 * 1024; // 12 MB per photo
 
 let configured = false;
 function ensureConfigured() {
@@ -48,7 +48,7 @@ function wrap(multerMiddleware) {
   return (req, res, next) =>
     multerMiddleware(req, res, (err) => {
       if (!err) return next();
-      const message = err.code === "LIMIT_FILE_SIZE" ? "Each photo must be 8 MB or smaller" : err.message;
+      const message = err.code === "LIMIT_FILE_SIZE" ? "Each photo must be 12 MB or smaller" : err.message;
       res.status(400).json({ message });
     });
 }
@@ -59,8 +59,8 @@ function uploadBuffer(buffer) {
       {
         folder: FOLDER,
         resource_type: "image",
-        // keep stored originals a sensible size; Cloudinary resizes further on delivery
-        transformation: [{ width: 2000, height: 2000, crop: "limit" }],
+        // keep stored originals crisp and sensibly sized; Cloudinary optimizes further on delivery
+        transformation: [{ width: 2000, height: 2000, crop: "limit", quality: "auto:good" }],
       },
       (err, result) => (err ? reject(err) : resolve(result))
     );

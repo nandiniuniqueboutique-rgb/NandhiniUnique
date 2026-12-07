@@ -16,6 +16,21 @@
       <div><span class="eyebrow">Catalog</span><h2 style="margin:0">Sarees / Products</h2></div>
       <button class="btn btn-primary" id="add-btn">+ Add New Saree / Dress</button>
     </div>
+    <div class="row" style="margin-bottom:14px; flex-wrap:wrap; gap:10px">
+      <input id="admin-search" placeholder="Search name, category, colour..." class="filter-input search" />
+      <select id="admin-type-filter" class="filter-input">
+        <option value="">All Types</option>
+        <option value="Saree">Sarees</option>
+        <option value="Dress">Dresses</option>
+        <option value="Other">Other</option>
+      </select>
+      <select id="admin-status-filter" class="filter-input">
+        <option value="">All Status</option>
+        <option value="live">Live Only</option>
+        <option value="hidden">Hidden Only</option>
+      </select>
+      <span id="admin-count" class="hint"></span>
+    </div>
     <div class="table-wrap card" style="padding:0">
       <table>
         <thead><tr><th></th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
@@ -26,13 +41,25 @@
 </div>
 
 <div class="modal-backdrop" id="product-modal">
-  <div class="modal" style="max-width:760px">
+  <div class="modal" style="max-width:780px">
     <button class="close-x" id="close-modal">✕</button>
     <h3 id="modal-title">Add New Product</h3>
     <form id="product-form" enctype="multipart/form-data">
       <input type="hidden" name="id" />
+
+      <div class="field">
+        <label>Photos (up to 6 — auto-optimized so every saree looks crisp)</label>
+        <div id="photo-grid" class="photo-grid" style="display:none"></div>
+        <div id="photo-dropzone" class="upload-dropzone" tabindex="0" role="button">
+          <div style="font-size:1.5rem">📷</div>
+          <b style="font-size:.9rem; color:var(--maroon-dark)">Tap or drag & drop photos here</b>
+          <div class="hint">Phone or camera photos are automatically resized & sharpened before upload. Use ★ to pick the cover photo.</div>
+          <input type="file" id="photo-file-input" accept="image/*" multiple style="display:none" />
+        </div>
+      </div>
+
       <div class="field-row">
-        <div class="field"><label>Saree/Dress Name</label><input required name="name" /></div>
+        <div class="field"><label>Saree / Dress Name *</label><input required name="name" placeholder="e.g. Kanjivaram Silk Saree - Royal Maroon" /></div>
         <div class="field">
           <label>Product Type</label>
           <select name="productType" id="product-type-select">
@@ -43,50 +70,79 @@
         </div>
       </div>
       <div class="field">
-        <label>Type / Fabric Name — type your own (e.g. Kanjivaram, Tussar, Anarkali, Party Wear Gown)</label>
-        <input name="category" list="admin-category-suggestions" placeholder="e.g. Kanjivaram" />
+        <label>Type / Style Name (type your own or pick a suggestion)</label>
+        <input name="category" list="admin-category-suggestions" placeholder="e.g. Kanjivaram, Banarasi, Tussar, Anarkali" />
         <datalist id="admin-category-suggestions"></datalist>
-        <p class="hint">Not limited to a fixed list — type any saree/dress type and it'll be remembered for next time.</p>
-      </div>
-      <div class="field"><label>Description</label><textarea name="description" rows="3"></textarea></div>
-      <div class="field-row">
-        <div class="field"><label>Colour</label><input name="color" placeholder="e.g. Maroon" /></div>
-        <div class="field"><label>Fabric</label><input name="fabric" placeholder="e.g. Pure Silk" /></div>
       </div>
       <div class="field-row">
-        <div class="field"><label>Base Price (₹)</label><input required type="number" name="basePrice" min="0" /></div>
-        <div class="field"><label>Discount %</label><input type="number" name="discountPercent" min="0" max="90" value="0" /></div>
+        <div class="field">
+          <label>Colour</label>
+          <input name="color" list="color-suggestions" placeholder="e.g. Royal Maroon" />
+          <datalist id="color-suggestions">
+            <option value="Maroon"></option><option value="Emerald Green"></option><option value="Royal Blue"></option>
+            <option value="Mustard Gold"></option><option value="Dusty Rose"></option><option value="Ivory"></option>
+            <option value="Peacock Blue"></option><option value="Black"></option><option value="Crimson Red"></option>
+          </datalist>
+        </div>
+        <div class="field">
+          <label>Fabric</label>
+          <input name="fabric" list="fabric-suggestions" placeholder="e.g. Pure Silk" />
+          <datalist id="fabric-suggestions">
+            <option value="Pure Silk"></option><option value="Kanjivaram Silk"></option><option value="Banarasi Silk"></option>
+            <option value="Handloom Cotton"></option><option value="Georgette"></option><option value="Organza"></option>
+            <option value="Chiffon"></option><option value="Tussar Silk"></option><option value="Crepe"></option>
+          </datalist>
+        </div>
       </div>
-      <div class="field">
-        <label>Overall Stock (used for quick reference)</label>
-        <input type="number" name="stock" min="0" value="0" />
+      <div class="field"><label>Description</label><textarea name="description" rows="3" placeholder="Describe the weave, border, pallu, blouse piece, or occasion..."></textarea></div>
+
+      <div class="field-row">
+        <div class="field"><label>Base Price (₹) *</label><input required type="number" name="basePrice" id="f-base-price" min="0" /></div>
+        <div class="field">
+          <label>Discount %</label>
+          <input type="number" name="discountPercent" id="f-discount" min="0" max="90" value="0" />
+          <span class="hint" id="live-price-hint">Customer sees: ₹0</span>
+        </div>
       </div>
 
       <div class="field">
-        <label>Sizes / Options — set how much price changes per size (the seller decides this)</label>
-        <div id="size-rows" class="stack" style="gap:8px"></div>
-        <button type="button" id="add-size-row" class="btn btn-ghost btn-sm" style="margin-top:6px">+ Add Size Option</button>
+        <div class="row between" style="flex-wrap:wrap; gap:8px">
+          <label style="margin:0">Sizes / Options & Stock</label>
+          <div class="row" style="gap:6px">
+            <button type="button" id="preset-saree" class="chip" style="padding:3px 10px; font-size:.75rem">Saree Preset</button>
+            <button type="button" id="preset-dress" class="chip" style="padding:3px 10px; font-size:.75rem">Dress Preset (S–XL)</button>
+          </div>
+        </div>
+        <div id="size-rows" class="stack" style="gap:8px; margin-top:6px"></div>
+        <div class="row between" style="margin-top:6px; flex-wrap:wrap">
+          <button type="button" id="add-size-row" class="btn btn-ghost btn-sm">+ Add Size Option</button>
+          <div class="row" style="gap:8px">
+            <span class="hint">Overall Stock:</span>
+            <input type="number" name="stock" id="f-overall-stock" min="0" value="0" style="width:80px; padding:6px 8px; border:1px solid var(--line); border-radius:4px" />
+          </div>
+        </div>
       </div>
 
       <div class="field">
-        <label>Other Details (e.g. Work type, Blouse included, Occasion)</label>
+        <label>Other Details (tap a quick tag or add custom)</label>
+        <div class="chip-bar" id="detail-presets" style="margin-bottom:8px">
+          <button type="button" class="chip attr-preset" data-k="Work" data-v="Zari Border">+ Work</button>
+          <button type="button" class="chip attr-preset" data-k="Blouse Included" data-v="Yes (Unstitched)">+ Blouse</button>
+          <button type="button" class="chip attr-preset" data-k="Occasion" data-v="Wedding / Festive">+ Occasion</button>
+          <button type="button" class="chip attr-preset" data-k="Wash Care" data-v="Dry Clean Only">+ Wash Care</button>
+          <button type="button" class="chip attr-preset" data-k="Length" data-v="5.5m + 0.8m blouse">+ Length</button>
+        </div>
         <div id="attr-rows" class="stack" style="gap:8px"></div>
-        <button type="button" id="add-attr-row" class="btn btn-ghost btn-sm" style="margin-top:6px">+ Add Detail</button>
+        <button type="button" id="add-attr-row" class="btn btn-ghost btn-sm" style="margin-top:6px">+ Add Custom Detail</button>
       </div>
 
-      <div class="field">
-        <label>Photos (you can add more later when new stock arrives)</label>
-        <div id="existing-images" class="row" style="flex-wrap:wrap; margin-bottom:8px"></div>
-        <input type="file" name="images" accept="image/*" multiple />
-      </div>
-
-      <div class="row" style="margin:10px 0 18px">
-        <label class="row" style="gap:6px"><input type="checkbox" name="isFeatured" /> Featured on homepage</label>
+      <div class="row" style="margin:10px 0 18px; flex-wrap:wrap">
+        <label class="row" style="gap:6px"><input type="checkbox" name="isFeatured" /> Featured on homepage & slideshow</label>
         <label class="row" style="gap:6px"><input type="checkbox" name="isActive" checked /> Visible on storefront</label>
       </div>
 
       <p id="form-error" class="error-msg"></p>
-      <button class="btn btn-primary btn-block" type="submit">Save Saree</button>
+      <button class="btn btn-primary btn-block" id="save-product-btn" type="submit">Save Product</button>
     </form>
   </div>
 </div>
@@ -99,34 +155,53 @@
   renderAdminSidebar("products");
 
   let products = [];
-  let existingImagesForEdit = [];
+  // Unified photo queue: { kind: "existing", url } | { kind: "new", file, previewUrl, dims }
+  let photoQueue = [];
 
   async function loadCategorySuggestions() {
     try {
       const { categories } = await api("/products/meta/categories", { auth: false });
-      qs("#admin-category-suggestions").innerHTML = categories.map(c => `<option value="${c}"></option>`).join("");
+      qs("#admin-category-suggestions").innerHTML = categories.map(c => `<option value="${esc(c)}"></option>`).join("");
     } catch (e) { /* optional */ }
   }
   loadCategorySuggestions();
+
+  function updateLivePriceHint() {
+    const base = Number(qs("#f-base-price").value || 0);
+    const disc = Math.min(95, Math.max(0, Number(qs("#f-discount").value || 0)));
+    const finalPrice = Math.round(base * (1 - disc / 100));
+    qs("#live-price-hint").textContent = disc > 0
+      ? `Customer sees: ${money(finalPrice)} (saves ${money(base - finalPrice)})`
+      : `Customer sees: ${money(finalPrice)}`;
+  }
+  qs("#f-base-price").addEventListener("input", updateLivePriceHint);
+  qs("#f-discount").addEventListener("input", updateLivePriceHint);
+
+  function syncOverallStockFromSizes() {
+    const sum = qsa(".s-stock").reduce((acc, inp) => acc + Math.max(0, Number(inp.value || 0)), 0);
+    qs("#f-overall-stock").value = sum;
+  }
 
   function sizeRow(size = "", priceModifier = 0, stock = 0) {
     const row = document.createElement("div");
     row.className = "row size-row";
     row.innerHTML = `
-      <input placeholder="Size name (e.g. Free Size)" class="s-name" value="${size}" style="flex:2; padding:9px; border:1px solid var(--line); border-radius:4px" />
-      <input placeholder="Price change ₹" type="number" class="s-mod" value="${priceModifier}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
-      <input placeholder="Stock" type="number" class="s-stock" value="${stock}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Size name (e.g. Free Size)" class="s-name" value="${esc(size)}" style="flex:2; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Extra ₹" type="number" class="s-mod" value="${priceModifier}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Stock" type="number" min="0" class="s-stock" value="${stock}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
       <button type="button" class="btn btn-ghost btn-sm remove-row">✕</button>
     `;
-    row.querySelector(".remove-row").addEventListener("click", () => row.remove());
+    row.querySelector(".s-stock").addEventListener("input", syncOverallStockFromSizes);
+    row.querySelector(".remove-row").addEventListener("click", () => { row.remove(); syncOverallStockFromSizes(); });
     return row;
   }
+
   function attrRow(key = "", value = "") {
     const row = document.createElement("div");
     row.className = "row attr-row";
     row.innerHTML = `
-      <input placeholder="Detail name (e.g. Work)" class="a-key" value="${key}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
-      <input placeholder="Value (e.g. Zari Border)" class="a-val" value="${value}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Detail name (e.g. Work)" class="a-key" value="${esc(key)}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
+      <input placeholder="Value (e.g. Zari Border)" class="a-val" value="${esc(value)}" style="flex:1; padding:9px; border:1px solid var(--line); border-radius:4px" />
       <button type="button" class="btn btn-ghost btn-sm remove-row">✕</button>
     `;
     row.querySelector(".remove-row").addEventListener("click", () => row.remove());
@@ -136,23 +211,193 @@
   qs("#add-size-row").addEventListener("click", () => qs("#size-rows").appendChild(sizeRow()));
   qs("#add-attr-row").addEventListener("click", () => qs("#attr-rows").appendChild(attrRow()));
 
-  function openModal(product = null) {
+  qs("#preset-saree").addEventListener("click", () => {
+    qs("#size-rows").innerHTML = "";
+    qs("#size-rows").appendChild(sizeRow("Free Size (5.5m)", 0, 5));
+    qs("#size-rows").appendChild(sizeRow("With Stitched Blouse", 500, 3));
+    syncOverallStockFromSizes();
+  });
+
+  qs("#preset-dress").addEventListener("click", () => {
+    qs("#size-rows").innerHTML = "";
+    ["S", "M", "L", "XL"].forEach(sz => qs("#size-rows").appendChild(sizeRow(sz, 0, 4)));
+    syncOverallStockFromSizes();
+  });
+
+  qsa(".attr-preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const k = btn.dataset.k;
+      const existing = qsa(".attr-row").find(r => r.querySelector(".a-key").value.trim().toLowerCase() === k.toLowerCase());
+      if (existing) {
+        existing.querySelector(".a-val").focus();
+        return;
+      }
+      const row = attrRow(k, btn.dataset.v);
+      qs("#attr-rows").appendChild(row);
+      row.querySelector(".a-val").focus();
+    });
+  });
+
+  // Resize & compress large phone/camera images in browser before uploading so they upload fast & sharp
+  async function optimizeImageFile(file) {
+    if (!file || !file.type || !file.type.startsWith("image/")) return { file, dims: "" };
+    return new Promise((resolve) => {
+      const readerUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const origW = img.naturalWidth || img.width;
+        const origH = img.naturalHeight || img.height;
+        const maxDim = 1600;
+        let w = origW;
+        let h = origH;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else { w = Math.round((w * maxDim) / h); h = maxDim; }
+        }
+        // Keep small already-optimized images as-is unless huge file size
+        if (w === origW && h === origH && file.size <= 450 * 1024) {
+          URL.revokeObjectURL(readerUrl);
+          return resolve({ file, dims: `${origW}×${origH}` });
+        }
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob((blob) => {
+            URL.revokeObjectURL(readerUrl);
+            if (!blob || blob.size >= file.size) {
+              return resolve({ file, dims: `${origW}×${origH}` });
+            }
+            const cleanName = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+            const outFile = new File([blob], cleanName, { type: "image/jpeg" });
+            resolve({ file: outFile, dims: `${w}×${h}` });
+          }, "image/jpeg", 0.88);
+        } catch {
+          URL.revokeObjectURL(readerUrl);
+          resolve({ file, dims: `${origW}×${origH}` });
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(readerUrl);
+        resolve({ file, dims: "" });
+      };
+      img.src = readerUrl;
+    });
+  }
+
+  async function addFilesToQueue(fileList) {
+    const incoming = [...(fileList || [])].filter(f => f.type && f.type.startsWith("image/"));
+    if (!incoming.length) return;
+    const room = Math.max(0, 6 - photoQueue.length);
+    if (room === 0) {
+      qs("#form-error").textContent = "Maximum 6 photos per product. Remove one first to add another.";
+      return;
+    }
+    const slice = incoming.slice(0, room);
+    if (incoming.length > room) {
+      qs("#form-error").textContent = `Only the first ${room} photos were added (limit 6 per product).`;
+    } else {
+      qs("#form-error").textContent = "";
+    }
+    for (const f of slice) {
+      const { file: optFile, dims } = await optimizeImageFile(f);
+      const previewUrl = URL.createObjectURL(optFile);
+      photoQueue.push({ kind: "new", file: optFile, previewUrl, dims });
+    }
+    renderPhotoQueue();
+  }
+
+  function renderPhotoQueue() {
+    const grid = qs("#photo-grid");
+    if (!photoQueue.length) {
+      grid.style.display = "none";
+      grid.innerHTML = "";
+      return;
+    }
+    grid.style.display = "grid";
+    grid.innerHTML = photoQueue.map((item, i) => {
+      const src = item.kind === "existing" ? safeImageUrl(item.url, "", { width: 320 }) : item.previewUrl;
+      return `
+        <div class="photo-tile ${i === 0 ? "is-cover" : ""}">
+          ${i === 0 ? `<span class="cover-tag">Cover</span>` : ""}
+          <img src="${src}" alt="Photo ${i + 1}" />
+          <div class="photo-tile-bar">
+            <div>
+              ${i > 0 ? `<button type="button" class="ph-star" data-i="${i}" title="Make cover photo">★</button>` : ""}
+              ${i > 0 ? `<button type="button" class="ph-left" data-i="${i}" title="Move left">←</button>` : ""}
+              ${i < photoQueue.length - 1 ? `<button type="button" class="ph-right" data-i="${i}" title="Move right">→</button>` : ""}
+            </div>
+            <button type="button" class="ph-rm" data-i="${i}" title="Remove photo" style="color:var(--danger)">✕</button>
+          </div>
+          ${item.dims ? `<div class="hint" style="font-size:.64rem; text-align:center; padding:2px 0">${esc(item.dims)}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    qsa(".ph-star", grid).forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.dataset.i);
+      const [picked] = photoQueue.splice(idx, 1);
+      photoQueue.unshift(picked);
+      renderPhotoQueue();
+    }));
+    qsa(".ph-left", grid).forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.dataset.i);
+      [photoQueue[idx - 1], photoQueue[idx]] = [photoQueue[idx], photoQueue[idx - 1]];
+      renderPhotoQueue();
+    }));
+    qsa(".ph-right", grid).forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.dataset.i);
+      [photoQueue[idx], photoQueue[idx + 1]] = [photoQueue[idx + 1], photoQueue[idx]];
+      renderPhotoQueue();
+    }));
+    qsa(".ph-rm", grid).forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.dataset.i);
+      const [removed] = photoQueue.splice(idx, 1);
+      if (removed && removed.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+      renderPhotoQueue();
+    }));
+  }
+
+  const dropzone = qs("#photo-dropzone");
+  const fileInput = qs("#photo-file-input");
+  dropzone.addEventListener("click", () => fileInput.click());
+  dropzone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+  fileInput.addEventListener("change", async (e) => {
+    await addFilesToQueue(e.target.files);
+    fileInput.value = "";
+  });
+  dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    await addFilesToQueue(e.dataTransfer.files);
+  });
+
+  function clearQueue() {
+    photoQueue.forEach(item => { if (item.previewUrl) URL.revokeObjectURL(item.previewUrl); });
+    photoQueue = [];
+    renderPhotoQueue();
+  }
+
+  function openModal(product = null, { cloneMode = false } = {}) {
     qs("#product-form").reset();
     qs("#size-rows").innerHTML = "";
     qs("#attr-rows").innerHTML = "";
-    qs("#existing-images").innerHTML = "";
     qs("#form-error").textContent = "";
-    existingImagesForEdit = [];
+    clearQueue();
 
     if (product) {
-      qs("#modal-title").textContent = "Edit Product";
+      qs("#modal-title").textContent = cloneMode ? "Duplicate Product" : "Edit Product";
       const f = qs("#product-form");
-      f.id.value = product._id;
-      f.name.value = product.name;
+      f.id.value = cloneMode ? "" : product._id;
+      f.name.value = cloneMode ? `${product.name} (Copy)` : product.name;
       f.productType.value = product.productType || "Saree";
       f.category.value = product.category || "";
       f.description.value = product.description || "";
-      f.color.value = product.color || "";
+      f.color.value = cloneMode ? "" : (product.color || "");
       f.fabric.value = product.fabric || "";
       f.basePrice.value = product.basePrice;
       f.discountPercent.value = product.discountPercent || 0;
@@ -160,39 +405,35 @@
       f.isFeatured.checked = product.isFeatured;
       f.isActive.checked = product.isActive;
 
-      (product.sizeOptions.length ? product.sizeOptions : [{}]).forEach(s => qs("#size-rows").appendChild(sizeRow(s.size, s.priceModifier, s.stock)));
+      (product.sizeOptions?.length ? product.sizeOptions : [{}]).forEach(s => qs("#size-rows").appendChild(sizeRow(s.size, s.priceModifier, s.stock)));
       Object.entries(product.attributes || {}).forEach(([k, v]) => qs("#attr-rows").appendChild(attrRow(k, v)));
 
-      existingImagesForEdit = [...(product.images || [])];
-      renderExistingImages();
+      if (!cloneMode) {
+        photoQueue = (product.images || []).map(url => ({ kind: "existing", url }));
+        renderPhotoQueue();
+      }
     } else {
       qs("#modal-title").textContent = "Add New Product";
       qs("#product-form").id.value = "";
-      qs("#size-rows").appendChild(sizeRow("Free Size", 0, 10));
+      qs("#size-rows").appendChild(sizeRow("Free Size (5.5m)", 0, 5));
+      syncOverallStockFromSizes();
     }
+    updateLivePriceHint();
     qs("#product-modal").classList.add("open");
-  }
-
-  function renderExistingImages() {
-    qs("#existing-images").innerHTML = existingImagesForEdit.map((img, i) => `
-      <div style="position:relative">
-        <img src="${safeImageUrl(img)}" style="width:60px;height:78px;object-fit:cover;border-radius:4px;border:1px solid var(--line)" />
-        <button type="button" data-i="${i}" class="rm-img" style="position:absolute; top:-6px; right:-6px; background:var(--danger); color:#fff; border:none; border-radius:50%; width:20px; height:20px; font-size:.7rem">✕</button>
-      </div>
-    `).join("");
-    qsa(".rm-img").forEach(b => b.addEventListener("click", () => {
-      existingImagesForEdit.splice(Number(b.dataset.i), 1);
-      renderExistingImages();
-    }));
   }
 
   qs("#add-btn").addEventListener("click", () => openModal());
   qs("#close-modal").addEventListener("click", () => qs("#product-modal").classList.remove("open"));
+  qs("#product-modal").addEventListener("click", (e) => { if (e.target === qs("#product-modal")) qs("#product-modal").classList.remove("open"); });
 
   qs("#product-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     qs("#form-error").textContent = "";
     const form = e.target;
+    const btn = qs("#save-product-btn");
+    btn.disabled = true;
+    btn.textContent = "Uploading photos & saving…";
+
     const fd = new FormData();
     fd.append("name", form.name.value);
     fd.append("productType", form.productType.value);
@@ -221,47 +462,91 @@
     });
     fd.append("attributes", JSON.stringify(attributes));
 
-    const id = form.id.value;
-    if (id) fd.append("existingImages", JSON.stringify(existingImagesForEdit));
+    const existingImages = [];
+    const imageOrder = [];
+    let newFileIndex = 0;
+    for (const item of photoQueue) {
+      if (item.kind === "existing") {
+        existingImages.push(item.url);
+        imageOrder.push(`existing:${item.url}`);
+      } else if (item.kind === "new") {
+        fd.append("images", item.file);
+        imageOrder.push(`new:${newFileIndex}`);
+        newFileIndex += 1;
+      }
+    }
 
-    const files = form.images.files;
-    for (const file of files) fd.append("images", file);
+    const id = form.id.value;
+    if (id) fd.append("existingImages", JSON.stringify(existingImages));
+    fd.append("imageOrder", JSON.stringify(imageOrder));
 
     try {
       if (id) await api(`/products/${id}`, { method: "PUT", body: fd, isForm: true });
       else await api("/products", { method: "POST", body: fd, isForm: true });
       qs("#product-modal").classList.remove("open");
+      clearQueue();
       loadProducts();
+      loadCategorySuggestions();
     } catch (err) {
       qs("#form-error").textContent = err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save Product";
     }
+  });
+
+  function renderTable() {
+    const q = qs("#admin-search").value.trim().toLowerCase();
+    const typeF = qs("#admin-type-filter").value;
+    const statusF = qs("#admin-status-filter").value;
+
+    const filtered = products.filter(p => {
+      if (typeF && p.productType !== typeF) return false;
+      if (statusF === "live" && !p.isActive) return false;
+      if (statusF === "hidden" && p.isActive) return false;
+      if (q) {
+        const hay = `${p.name} ${p.category || ""} ${p.color || ""} ${p.fabric || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    qs("#admin-count").textContent = `${filtered.length} of ${products.length} products`;
+    qs("#product-rows").innerHTML = filtered.length ? filtered.map(p => `
+      <tr>
+        <td><img src="${safeImageUrl(p.images && p.images[0], "https://placehold.co/60x80/6e1e32/e8c874?text=NU", { width: 160 })}" class="thumb-sm" onerror="this.onerror=null;this.src='https://placehold.co/60x80/6e1e32/e8c874?text=NU';" /></td>
+        <td><b>${esc(p.name)}</b>${p.isFeatured ? ` <span class="pill" style="background:var(--blush);color:var(--maroon-dark);font-size:.66rem">★ Featured</span>` : ""}${p.color ? `<div class="hint">${esc(p.color)}${p.fabric ? " · " + esc(p.fabric) : ""}</div>` : ""}</td>
+        <td>${esc(p.productType || "")}${p.category ? " · " + esc(p.category) : ""}</td>
+        <td>${money(p.basePrice)}${p.discountPercent ? ` <span class="muted">(-${p.discountPercent}%)</span>` : ""}</td>
+        <td>${p.stock}</td>
+        <td>${p.isActive ? '<span class="pill status-Delivered">Live</span>' : '<span class="pill status-Cancelled">Hidden</span>'}</td>
+        <td class="row" style="gap:6px">
+          <button class="btn btn-outline btn-sm edit-btn" data-id="${esc(p._id)}">Edit</button>
+          <button class="btn btn-ghost btn-sm clone-btn" data-id="${esc(p._id)}" title="Duplicate as a new product">Copy</button>
+          <button class="btn btn-ghost btn-sm hide-btn" data-id="${esc(p._id)}" data-active="${p.isActive ? '1' : '0'}">${p.isActive ? 'Hide' : 'Restore'}</button>
+        </td>
+      </tr>
+    `).join("") : `<tr><td colspan="7" class="muted" style="padding:20px">No matching products found.</td></tr>`;
+
+    qsa(".edit-btn").forEach(b => b.addEventListener("click", () => openModal(products.find(p => p._id === b.dataset.id))));
+    qsa(".clone-btn").forEach(b => b.addEventListener("click", () => openModal(products.find(p => p._id === b.dataset.id), { cloneMode: true })));
+    qsa(".hide-btn").forEach(b => b.addEventListener("click", async () => {
+      const isCurrentlyActive = b.dataset.active === "1";
+      if (!confirm(isCurrentlyActive ? "Hide this listing from the storefront?" : "Restore this listing to the storefront?")) return;
+      await api(`/products/${b.dataset.id}${isCurrentlyActive ? "" : "?active=true"}`, { method: "DELETE" });
+      loadProducts();
+    }));
+  }
+
+  ["#admin-search", "#admin-type-filter", "#admin-status-filter"].forEach(sel => {
+    qs(sel).addEventListener("input", renderTable);
+    qs(sel).addEventListener("change", renderTable);
   });
 
   async function loadProducts() {
     try {
       products = (await api("/products/admin/all")).products;
-      qs("#product-rows").innerHTML = products.length ? products.map(p => `
-        <tr>
-          <td><img src="${safeImageUrl(p.images && p.images[0], "https://placehold.co/60x80/6e1e32/e8c874?text=NU")}" class="thumb-sm" onerror="this.onerror=null;this.src='https://placehold.co/60x80/6e1e32/e8c874?text=NU';" /></td>
-          <td>${esc(p.name)}</td>
-          <td>${esc(p.productType || "")}${p.category ? " · " + esc(p.category) : ""}</td>
-          <td>${money(p.basePrice)}${p.discountPercent ? ` <span class="muted">(-${p.discountPercent}%)</span>` : ""}</td>
-          <td>${p.stock}</td>
-          <td>${p.isActive ? '<span class="pill status-Delivered">Live</span>' : '<span class="pill status-Cancelled">Hidden</span>'}</td>
-          <td class="row">
-            <button class="btn btn-outline btn-sm edit-btn" data-id="${esc(p._id)}">Edit</button>
-            <button class="btn btn-ghost btn-sm hide-btn" data-id="${esc(p._id)}" data-active="${p.isActive ? '1' : '0'}">${p.isActive ? 'Hide' : 'Restore'}</button>
-          </td>
-        </tr>
-      `).join("") : `<tr><td colspan="7" class="muted" style="padding:20px">No products added yet. Click "+ Add New Saree / Dress" to get started.</td></tr>`;
-
-      qsa(".edit-btn").forEach(b => b.addEventListener("click", () => openModal(products.find(p => p._id === b.dataset.id))));
-      qsa(".hide-btn").forEach(b => b.addEventListener("click", async () => {
-        const isCurrentlyActive = b.dataset.active === "1";
-        if (!confirm(isCurrentlyActive ? "Hide this listing from the storefront?" : "Restore this listing to the storefront?")) return;
-        await api(`/products/${b.dataset.id}${isCurrentlyActive ? "" : "?active=true"}`, { method: "DELETE" });
-        loadProducts();
-      }));
+      renderTable();
     } catch (e) {
       qs("#product-rows").innerHTML = `<tr><td colspan="7" class="error-msg">${esc(e.message)}</td></tr>`;
     }

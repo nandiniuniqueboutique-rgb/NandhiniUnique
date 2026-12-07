@@ -219,7 +219,31 @@ router.put("/:id", protect, adminOnly, upload.array("images", 6), asyncHandler(a
     }
   }
   const newImages = req.files && req.files.length ? req.files.map((f) => f.path) : [];
-  payload.images = [...baseImages, ...newImages];
+  if (req.body.imageOrder) {
+    try {
+      const order = typeof req.body.imageOrder === "string" ? JSON.parse(req.body.imageOrder) : req.body.imageOrder;
+      if (Array.isArray(order)) {
+        const ordered = [];
+        for (const token of order) {
+          if (typeof token !== "string") continue;
+          if (token.startsWith("existing:")) {
+            const url = token.slice(9);
+            if (baseImages.includes(url)) ordered.push(url);
+          } else if (token.startsWith("new:")) {
+            const idx = Number(token.slice(4));
+            if (Number.isInteger(idx) && newImages[idx]) ordered.push(newImages[idx]);
+          }
+        }
+        payload.images = ordered;
+      } else {
+        payload.images = [...baseImages, ...newImages];
+      }
+    } catch {
+      payload.images = [...baseImages, ...newImages];
+    }
+  } else {
+    payload.images = [...baseImages, ...newImages];
+  }
 
   Object.assign(product, payload);
   await product.save();

@@ -159,6 +159,7 @@ nav.main-nav a:hover, nav.main-nav a.active { opacity: 1; border-color: var(--go
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 15%;
   transition: opacity .35s ease, transform .5s ease;
 }
 .hero-slideshow:hover .hero-slide-media img { transform: scale(1.03); }
@@ -266,7 +267,8 @@ nav.main-nav a:hover, nav.main-nav a.active { opacity: 1; border-color: var(--go
 }
 .product-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
 .product-card .thumb { position: relative; aspect-ratio: 3/4; background: var(--blush); overflow: hidden; }
-.product-card .thumb img { width: 100%; height: 100%; object-fit: cover; }
+.product-card .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; transition: transform .35s ease; }
+.product-card:hover .thumb img { transform: scale(1.03); }
 .product-card .thumb .discount-flag {
   position: absolute; top: 10px; left: 0; background: var(--gold); color: var(--maroon-dark);
   font-size: .72rem; font-weight: 700; padding: 4px 10px 4px 8px; border-radius: 0 3px 3px 0; z-index: 2;
@@ -478,6 +480,55 @@ table th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; 
 .filter-input.price { width: 95px; }
 .chip-bar.chip-scroll { flex-wrap: wrap; }
 .mobile-buy-bar { display: none; }
+
+/* ---------- product detail viewer & lightbox ---------- */
+.product-detail-viewer {
+  position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line);
+  aspect-ratio: 3/4; background: #faf4ea; cursor: zoom-in;
+  display: flex; align-items: center; justify-content: center;
+}
+.product-detail-viewer img { width: 100%; height: 100%; object-fit: contain; }
+.zoom-hint-badge {
+  position: absolute; bottom: 10px; right: 10px; background: rgba(43,27,20,.72); color: #fff;
+  font-size: .72rem; font-weight: 600; padding: 5px 10px; border-radius: 20px; pointer-events: none;
+}
+.lightbox-backdrop {
+  position: fixed; inset: 0; background: rgba(20,10,12,.92); z-index: 200;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.lightbox-backdrop.open { display: flex; }
+.lightbox-backdrop img { max-width: 94vw; max-height: 88vh; object-fit: contain; border-radius: 6px; }
+.lightbox-close {
+  position: absolute; top: 16px; right: 20px; background: rgba(255,255,255,.15); color: #fff;
+  border: none; border-radius: 50%; width: 40px; height: 40px; font-size: 1.25rem;
+}
+
+/* ---------- admin photo uploader ---------- */
+.upload-dropzone {
+  border: 2px dashed rgba(110, 30, 50, 0.35); border-radius: 8px; padding: 20px 16px;
+  text-align: center; background: #fdf9f3; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.upload-dropzone:hover, .upload-dropzone.dragover { border-color: var(--maroon); background: var(--blush); }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.photo-tile {
+  position: relative; border: 1.5px solid var(--line); border-radius: 6px; overflow: hidden;
+  background: #faf4ea; display: flex; flex-direction: column;
+}
+.photo-tile.is-cover { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,151,43,.25); }
+.photo-tile img { width: 100%; aspect-ratio: 3/4; object-fit: cover; object-position: center 15%; }
+.photo-tile-bar {
+  display: flex; align-items: center; justify-content: space-between; padding: 4px;
+  background: #fff; border-top: 1px solid var(--line); gap: 2px;
+}
+.photo-tile-bar button {
+  border: none; background: #f5efe6; color: var(--ink); border-radius: 3px;
+  font-size: .7rem; padding: 3px 5px; line-height: 1;
+}
+.photo-tile-bar button:hover { background: var(--blush); }
+.cover-tag {
+  position: absolute; top: 5px; left: 5px; background: var(--gold); color: var(--maroon-dark);
+  font-size: .64rem; font-weight: 700; padding: 2px 6px; border-radius: 3px;
+}
 
 /* ---------- responsive ---------- */
 @media (max-width: 980px) {

@@ -84,10 +84,19 @@ function qs(sel, root = document) { return root.querySelector(sel); }
 function qsa(sel, root = document) { return [...root.querySelectorAll(sel)]; }
 
 // ---------- product pricing & stock helpers ----------
-function safeImageUrl(url, fallback = "https://placehold.co/400x520/6e1e32/e8c874?text=Nandini+Unique") {
+function safeImageUrl(url, fallback = "https://placehold.co/400x520/6e1e32/e8c874?text=Nandini+Unique", opts = {}) {
   if (!url) return fallback;
-  if (/^https?:\/\//i.test(url)) return url;
-  return `${API_ORIGIN}${url.startsWith("/") ? url : `/${url}`}`;
+  let resolved = url;
+  if (!/^https?:\/\//i.test(resolved)) {
+    resolved = `${API_ORIGIN}${resolved.startsWith("/") ? resolved : `/${resolved}`}`;
+  }
+  // Automatically optimize Cloudinary delivery URLs for sharp, fast rendering
+  if (/^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/v\d+\//i.test(resolved)) {
+    const w = opts.width || 900;
+    const q = opts.quality || "auto:good";
+    resolved = resolved.replace("/image/upload/", `/image/upload/f_auto,q_${q},w_${w},c_limit,dpr_auto/`);
+  }
+  return resolved;
 }
 
 function productImg(p) {

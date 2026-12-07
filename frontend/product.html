@@ -27,6 +27,11 @@
 
 <div class="mobile-buy-bar" id="mobile-buy-bar" style="display:none"></div>
 
+<div class="lightbox-backdrop" id="lightbox">
+  <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close zoom">✕</button>
+  <img id="lightbox-img" src="" alt="Full size product view" />
+</div>
+
 <script src="js/config.js"></script>
 <script src="js/api.js"></script>
 <script>
@@ -42,8 +47,11 @@
 
   function render() {
     const images = (product.images && product.images.length)
-      ? product.images.map(i => safeImageUrl(i, "https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique"))
+      ? product.images.map(i => safeImageUrl(i, "https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique", { width: 1400, quality: "auto:best" }))
       : ["https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique"];
+    const thumbImages = (product.images && product.images.length)
+      ? product.images.map(i => safeImageUrl(i, "https://placehold.co/200x260/6e1e32/e8c874?text=Nandini+Unique", { width: 240 }))
+      : images;
     const attrs = Object.entries(product.attributes || {});
     const sizes = (product.sizeOptions && product.sizeOptions.length)
       ? product.sizeOptions
@@ -71,12 +79,13 @@
       </nav>
       <div class="product-detail-grid">
         <div>
-          <div class="thumb" style="border-radius:6px; overflow:hidden; border:1px solid var(--line); aspect-ratio:3/4; background:var(--blush)">
-            <img id="main-image" src="${images[mainImgIndex]}" alt="${esc(product.name)}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" style="width:100%;height:100%;object-fit:cover" />
+          <div class="product-detail-viewer" id="image-viewer" title="Tap to view full size">
+            <img id="main-image" src="${images[mainImgIndex]}" alt="${esc(product.name)}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" />
+            <span class="zoom-hint-badge">🔍 Tap to zoom</span>
           </div>
           ${images.length > 1 ? `
             <div class="row" style="margin-top:12px; flex-wrap:wrap;">
-              ${images.map((im, idx) => `<button type="button" class="thumb-swatch" data-idx="${idx}" style="border:2px solid ${idx===mainImgIndex?'var(--gold)':'var(--line)'}; padding:0; border-radius:4px; overflow:hidden; width:64px; height:80px; background:none;"><img src="${im}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" style="width:100%;height:100%;object-fit:cover"/></button>`).join("")}
+              ${thumbImages.map((im, idx) => `<button type="button" class="thumb-swatch" data-idx="${idx}" style="border:2px solid ${idx===mainImgIndex?'var(--gold)':'var(--line)'}; padding:0; border-radius:4px; overflow:hidden; width:64px; height:80px; background:none;"><img src="${im}" onerror="this.onerror=null;this.src='https://placehold.co/600x760/6e1e32/e8c874?text=Nandini+Unique';" style="width:100%;height:100%;object-fit:cover;object-position:center 15%"/></button>`).join("")}
             </div>
           ` : ""}
         </div>
@@ -146,6 +155,11 @@
       qsa(".thumb-swatch").forEach(b => b.style.border = "2px solid var(--line)");
       btn.style.border = "2px solid var(--gold)";
     }));
+
+    qs("#image-viewer").addEventListener("click", () => {
+      qs("#lightbox-img").src = images[mainImgIndex];
+      qs("#lightbox").classList.add("open");
+    });
 
     qsa(".size-pill").forEach(btn => btn.addEventListener("click", () => {
       selectedSize = btn.dataset.size;
@@ -224,6 +238,8 @@
       qs("#product-root").innerHTML = `<p class="error-msg">Could not load this product. It may have been removed. <a href="shop.html" style="text-decoration:underline">Back to Shop</a></p>`;
     }
   }
+  qs("#lightbox-close").addEventListener("click", () => qs("#lightbox").classList.remove("open"));
+  qs("#lightbox").addEventListener("click", (e) => { if (e.target === qs("#lightbox")) qs("#lightbox").classList.remove("open"); });
   load();
 </script>
 </body>
