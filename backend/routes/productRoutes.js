@@ -267,16 +267,21 @@ router.put("/:id", protect, adminOnly, upload.array("images", 6), asyncHandler(a
   res.json({ product: withSanitizedImages(product, { includePrivate: true }) });
 }));
 
-// DELETE /api/products/:id - retire a design (soft delete keeps past orders intact), or restore if ?active=true
+// DELETE /api/products/:id - permanent delete if ?permanent=true, otherwise soft hide/restore (?active=true)
 router.delete("/:id", protect, adminOnly, asyncHandler(async (req, res) => {
+  if (req.query.permanent === "true") {
+    const deleted = await Product.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ message: "Product not found" });
+    return res.json({ deleted: true, message: "Product permanently deleted" });
+  }
   const product = await Product.findById(req.params.id);
   if (!product) return res.status(404).json({ message: "Product not found" });
   const nextActive = req.query.active === "true";
   product.isActive = nextActive;
   await product.save();
   res.json({
-    product: withSanitizedImages(product),
-    message: nextActive ? "Listing restored to the storefront" : "Listing removed from the storefront",
+    product: withSanitizedImages(product, { includePrivate: true }),
+    message: nextActive ? "Listing restored to the storefront" : "Listing hidden from the storefront",
   });
 }));
 
