@@ -23,6 +23,19 @@
         <a href="offers.html" class="btn btn-outline" style="border-color:var(--gold-light); color:var(--gold-light)">View Offers</a>
       </div>
     </div>
+    <div class="hero-slideshow" id="hero-slideshow" aria-label="Featured products slideshow">
+      <div class="hero-slide-media">
+        <img src="https://placehold.co/500x560/45111f/e8c874?text=Nandini+Unique" alt="Featured collection" />
+      </div>
+      <div class="hero-slide-info">
+        <div class="hero-slide-cat">Curated Collection</div>
+        <h3 class="hero-slide-title">Loading handpicked weaves…</h3>
+        <div class="hero-slide-foot">
+          <span class="hero-slide-price">Nandini Unique</span>
+          <a href="shop.html" class="btn btn-gold btn-sm">Explore →</a>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -134,16 +147,95 @@
   }
 
   let featuredProducts = [];
+  let slideIdx = 0;
+  let slideTimer = null;
+
+  function renderHeroSlideshow(list) {
+    const root = qs("#hero-slideshow");
+    if (!root) return;
+    const slides = (list || []).filter(p => !productIsSoldOut(p)).slice(0, 8);
+    const items = slides.length ? slides : (list || []).slice(0, 8);
+    if (!items.length) return;
+
+    function drawSlide() {
+      const p = items[slideIdx % items.length];
+      const defSize = defaultSizeForProduct(p);
+      const nowPrice = priceForSize(p, defSize);
+      const origPrice = originalPriceForSize(p, defSize);
+      const img = safeImageUrl(p.images && p.images[0], "https://placehold.co/500x560/6e1e32/e8c874?text=Nandini+Unique");
+
+      root.innerHTML = `
+        <div class="hero-slide-media">
+          ${p.discountPercent ? `<span class="hero-slide-badge">${p.discountPercent}% OFF</span>` : `<span class="hero-slide-badge">Featured</span>`}
+          ${items.length > 1 ? `
+            <button type="button" class="hero-slide-arrow prev" aria-label="Previous product">‹</button>
+            <button type="button" class="hero-slide-arrow next" aria-label="Next product">›</button>
+          ` : ""}
+          <a href="product.html?id=${encodeURIComponent(p._id)}" style="display:block; width:100%; height:100%">
+            <img src="${img}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src='https://placehold.co/500x560/6e1e32/e8c874?text=Nandini+Unique';" />
+          </a>
+        </div>
+        <div class="hero-slide-info">
+          <div class="hero-slide-cat">${esc(p.productType || "Collection")}${p.category ? " · " + esc(p.category) : ""}</div>
+          <a href="product.html?id=${encodeURIComponent(p._id)}">
+            <h3 class="hero-slide-title">${esc(p.name)}</h3>
+          </a>
+          <div class="hero-slide-foot">
+            <div>
+              <span class="hero-slide-price">${money(nowPrice)}</span>
+              ${p.discountPercent ? `<span class="hero-slide-was">${money(origPrice)}</span>` : ""}
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" id="hero-quick-buy">🛒 Quick Buy</button>
+          </div>
+          ${items.length > 1 ? `
+            <div class="hero-slide-dots">
+              ${items.map((_, i) => `<button type="button" class="hero-slide-dot ${i === slideIdx ? "active" : ""}" data-slide="${i}" aria-label="Slide ${i + 1}"></button>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+
+      qs("#hero-quick-buy", root).addEventListener("click", () => openQuickOrder(p));
+      if (items.length > 1) {
+        qs(".prev", root).addEventListener("click", () => { slideIdx = (slideIdx - 1 + items.length) % items.length; drawSlide(); });
+        qs(".next", root).addEventListener("click", () => { slideIdx = (slideIdx + 1) % items.length; drawSlide(); });
+        qsa(".hero-slide-dot", root).forEach(dot => dot.addEventListener("click", () => {
+          slideIdx = Number(dot.dataset.slide);
+          drawSlide();
+        }));
+      }
+    }
+
+    function startAuto() {
+      if (items.length <= 1) return;
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      clearInterval(slideTimer);
+      slideTimer = setInterval(() => {
+        slideIdx = (slideIdx + 1) % items.length;
+        drawSlide();
+      }, 4500);
+    }
+
+    root.addEventListener("mouseenter", () => clearInterval(slideTimer));
+    root.addEventListener("mouseleave", startAuto);
+
+    drawSlide();
+    startAuto();
+  }
 
   async function loadFeatured() {
     try {
       const { products } = await api("/products?featured=true", { auth: false });
-      const list = products.length ? products : (await api("/products", { auth: false })).products;
+      const allRes = products.length ? null : await api("/products", { auth: false });
+      const list = products.length ? products : allRes.products;
       featuredProducts = list.slice(0,8);
+      renderHeroSlideshow(list);
       qs("#featured-grid").innerHTML = featuredProducts.map(renderProductCard).join("") || `<p class="muted">No sarees added yet — check back soon!</p>`;
       wireProductCards(featuredProducts, qs("#featured-grid"));
     } catch (e) {
       qs("#featured-grid").innerHTML = `<p class="error-msg">Could not load sarees. Please check your connection or try refreshing.</p>`;
+      const titleEl = qs("#hero-slideshow .hero-slide-title");
+      if (titleEl) titleEl.textContent = "Handpicked Sarees & Dresses";
     }
   }
 
