@@ -124,6 +124,9 @@
       <ul class="stack" style="gap:4px">
         ${o.statusHistory.map(h => `<li class="muted" style="font-size:.82rem">• ${esc(h.status)} — ${new Date(h.at).toLocaleString("en-IN")}</li>`).join("")}
       </ul>
+      <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--line); display:flex; justify-content:flex-end">
+        <button type="button" class="btn btn-danger btn-sm" id="delete-order-btn">Delete Order / Invoice</button>
+      </div>
     `;
 
     qs("#save-payment").addEventListener("click", async () => {
@@ -150,6 +153,17 @@
         loadOrders();
       } catch (err) {
         qs("#status-msg").textContent = err.message;
+      }
+    });
+
+    qs("#delete-order-btn").addEventListener("click", async () => {
+      if (!confirm(`Delete order #${o._id.slice(-6).toUpperCase()}? This removes the order and billing invoice record.`)) return;
+      try {
+        await api(`/orders/${encodeURIComponent(o._id)}`, { method: "DELETE" });
+        qs("#order-modal").classList.remove("open");
+        loadOrders();
+      } catch (err) {
+        alert(err.message);
       }
     });
 

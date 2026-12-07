@@ -423,4 +423,16 @@ router.put("/:id/cancel", protect, asyncHandler(async (req, res) => {
   res.json({ order });
 }));
 
+// DELETE /api/orders/:id - admin deletes a billing invoice / order record and restores stock if deducted
+router.delete("/:id", protect, adminOnly, asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) return res.status(404).json({ message: "Order / invoice not found" });
+
+  if (order.stockDeducted) {
+    await adjustOrderStock(order, +1);
+  }
+  await Order.findByIdAndDelete(order._id);
+  res.json({ deleted: true, message: "Billing invoice deleted" });
+}));
+
 module.exports = router;

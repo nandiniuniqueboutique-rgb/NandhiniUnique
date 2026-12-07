@@ -242,9 +242,22 @@
           <td>${esc(inv.customerName)}<div class="hint">${esc(inv.customerPhone)}</div></td>
           <td><b>${money(inv.totalAmount)}</b><div class="hint">${esc(inv.payment?.method || "")}</div></td>
           <td><span class="pill pay-${esc(inv.payment?.status || "Pending")}">${esc(inv.payment?.status || "Pending")}</span></td>
-          <td><a href="../invoice.html?id=${encodeURIComponent(inv._id)}" target="_blank" class="btn btn-outline btn-sm">🧾 Print</a></td>
+          <td class="row" style="gap:6px; flex-wrap:wrap">
+            <a href="../invoice.html?id=${encodeURIComponent(inv._id)}" target="_blank" class="btn btn-outline btn-sm">🧾 Print</a>
+            <button type="button" class="btn btn-danger btn-sm del-inv" data-id="${esc(inv._id)}" data-inv="${esc(inv.invoiceNumber)}">Delete</button>
+          </td>
         </tr>
       `).join("") : `<tr><td colspan="5" class="muted">No orders yet.</td></tr>`;
+
+      qsa(".del-inv").forEach(b => b.addEventListener("click", async () => {
+        if (!confirm(`Delete billing invoice "${b.dataset.inv}"? This removes the order record and recalculates totals.`)) return;
+        try {
+          await api(`/orders/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE" });
+          loadSummary();
+        } catch (err) {
+          alert(err.message);
+        }
+      }));
 
       qs("#product-stat-rows").innerHTML = productStats.length ? productStats.map(p => `
         <tr>
