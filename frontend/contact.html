@@ -74,11 +74,14 @@
   qs("#wa-direct").href = waLink(STORE_WHATSAPP_NUMBER, "Hi Nandini Unique, I need some help.");
 
   const user = getUser();
-  if (user) {
+  const isCustomer = Boolean(user && user.role !== "admin");
+  function prefillCustomerFields() {
+    if (!isCustomer) return;
     qs("#c-name").value = user.name || "";
     qs("#c-email").value = user.email || "";
     qs("#c-phone").value = user.phone || "";
   }
+  prefillCustomerFields();
 
   const orderParam = new URLSearchParams(window.location.search).get("order");
   if (orderParam) qs("#order-field").value = orderParam;
@@ -90,17 +93,13 @@
     const payload = Object.fromEntries(fd.entries());
     if (!payload.order) delete payload.order;
     try {
-      const res = await api("/complaints", { method: "POST", body: payload, auth: isLoggedIn() });
+      const res = await api("/complaints", { method: "POST", body: payload, auth: isLoggedIn() && isCustomer });
       qs("#contact-success").style.display = "block";
       if (res.waLink) {
         qs("#contact-wa-wrap").innerHTML = `<a href="${res.waLink}" target="_blank" class="btn btn-whatsapp btn-sm">💬 Also send on WhatsApp for faster reply</a>`;
       }
       e.target.reset();
-      if (user) {
-        qs("#c-name").value = user.name || "";
-        qs("#c-email").value = user.email || "";
-        qs("#c-phone").value = user.phone || "";
-      }
+      prefillCustomerFields();
       if (orderParam) qs("#order-field").value = orderParam;
     } catch (err) {
       qs("#contact-error").textContent = err.message;
