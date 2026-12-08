@@ -181,9 +181,7 @@ script to `checkout.html`, and verify the payment signature server-side in
 When your customer is happy with it and wants it live on the internet:
 1. **Backend:** deploy to a Node host (Render, Railway, a VPS, etc.) and point `MONGO_URI` at a
    MongoDB Atlas cluster (works from anywhere, not just your PC).
-2. **Frontend:** deploy the `frontend/` folder to any static host (Netlify, Vercel, GitHub Pages,
-   or the same server as the backend) and update `API_BASE` in `frontend/js/api.js` to your
-   backend's live URL.
+2. **Frontend:** deploy the `frontend/` folder to Cloudflare Workers Static Assets (`wrangler.jsonc` + `frontend/_headers`), or any static host, and keep `API_ORIGIN` in `frontend/js/config.js` pointed at your backend's live URL.
 3. Buy a domain, connect it, and add HTTPS (most hosts above do this automatically).
 
 Happy to help with any of this when you're ready — just say the word.

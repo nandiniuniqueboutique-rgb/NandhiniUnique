@@ -445,7 +445,7 @@ function renderHeader(activePage = "") {
     });
   }
   const cartLink = qs("#header-cart-link");
-  if (cartLink && !window.location.pathname.endsWith("/cart.html") && !window.location.pathname.endsWith("/checkout.html")) {
+  if (cartLink && !/\/(cart|checkout)(\.html)?$/.test(window.location.pathname)) {
     cartLink.addEventListener("click", (e) => {
       e.preventDefault();
       openCartDrawer();

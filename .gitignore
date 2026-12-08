@@ -6,5 +6,5 @@ atlas-credentials.env
 token-git.txt
 backend/uploads/*
 !backend/uploads/.gitkeep
-# Local Netlify folder
-.netlify
+# Local Wrangler / build artifacts
+.wrangler/

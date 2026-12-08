@@ -7,10 +7,10 @@ This is the day-to-day reference for maintaining the Nandini Unique saree and dr
 - Website: https://nandhiniunique.com
 - API: https://nandini-unique-api.onrender.com
 - API health: https://nandini-unique-api.onrender.com/api/health
-- Frontend host: Netlify
+- Frontend host: Cloudflare Workers (Static Assets)
 - Backend host: Render
 - Database: MongoDB, normally MongoDB Atlas in production
-- Source repository: GitHub repository connected to Netlify and Render
+- Source repository: GitHub repository connected to Cloudflare Workers Builds and Render
 - Production branch: `main`
 
 The website and API run in the cloud. VS Code and this computer are only needed to edit and push code; the local development servers are not required for the public site.
@@ -43,8 +43,9 @@ The website and API run in the cloud. VS Code and this computer are only needed 
 
 ### Deployment
 
-- `netlify.toml` - Netlify publish directory and response headers
-- `render.yaml` - Render Blueprint for the API and optional static frontend service
+- `wrangler.jsonc` - Cloudflare Workers Static Assets configuration and observability
+- `frontend/_headers` - Cloudflare static asset cache and security headers
+- `render.yaml` - Render Blueprint for the API
 - `DEPLOYMENT.md` - detailed hosting and DNS reference
 - `backend/.env.example` - names and examples of environment variables
 
@@ -141,7 +142,7 @@ git commit -m "Describe the change"
 git push origin main
 ```
 
-Netlify redeploys the frontend and Render redeploys the API from the connected branch. Check both provider dashboards after a push.
+Cloudflare Workers redeploys the frontend (when Workers Builds is connected or via `wrangler deploy`) and Render redeploys the API from `main`. Check both provider dashboards after a push.
 
 Verify production after deployment:
 
@@ -163,7 +164,7 @@ Never paste a GitHub token into chat, source code, a document, or a commit. Use 
 
 ### Website is down
 
-1. Check Netlify deploy status and deployment logs.
+1. Check Cloudflare Workers (`nandini-unique-web`) deploy status and logs.
 2. Check DNS for `nandhiniunique.com` and `www.nandhiniunique.com`.
 3. Test the homepage with `curl -I`.
 
@@ -177,7 +178,7 @@ Never paste a GitHub token into chat, source code, a document, or a commit. Use 
 ### Changes are not visible
 
 1. Confirm the intended commit reached the connected `main` branch.
-2. Check the Netlify or Render deploy log.
+2. Check the Cloudflare Workers or Render deploy log.
 3. Reload after deployment; `config.js` is configured with `Cache-Control: no-store`.
 
 ### Port already in use locally
@@ -190,4 +191,4 @@ Check which process owns the ports, or use the existing running service. Do not 
 - Validate user input on the backend, not only in HTML.
 - Do not expose secrets in browser JavaScript.
 - Test login, product listing, cart, checkout, admin orders, and order tracking after shared API changes.
-- Keep deployment configuration in `netlify.toml` and `render.yaml` aligned with the actual hosting providers.
+- Keep deployment configuration in `wrangler.jsonc`, `frontend/_headers`, and `render.yaml` aligned with the actual hosting providers.

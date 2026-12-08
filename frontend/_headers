@@ -1,0 +1,59 @@
+# Security headers applied across all static frontend routes
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Prevent search engines from indexing the staging workers.dev host
+https://nandini-unique-web.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex
+
+# Force browser revalidation on HTML pages (clean URLs and root)
+/
+  Cache-Control: no-cache
+
+/cart
+  Cache-Control: no-cache
+
+/checkout
+  Cache-Control: no-cache
+
+/contact
+  Cache-Control: no-cache
+
+/invoice
+  Cache-Control: no-cache
+
+/login
+  Cache-Control: no-cache
+
+/my-orders
+  Cache-Control: no-cache
+
+/offers
+  Cache-Control: no-cache
+
+/order-success
+  Cache-Control: no-cache
+
+/product
+  Cache-Control: no-cache
+
+/register
+  Cache-Control: no-cache
+
+/shop
+  Cache-Control: no-cache
+
+/track-order
+  Cache-Control: no-cache
+
+/admin/*
+  Cache-Control: no-cache
+
+/js/*
+  Cache-Control: no-cache
+
+# Never cache runtime environment config
+/js/config.js
+  ! Cache-Control
+  Cache-Control: no-store

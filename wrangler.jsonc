@@ -1,0 +1,15 @@
+{
+  "name": "nandini-unique-web",
+  "compatibility_date": "2026-12-08",
+  "assets": {
+    "directory": "./frontend",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}
