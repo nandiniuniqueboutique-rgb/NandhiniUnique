@@ -289,15 +289,8 @@ function renderCartDrawer() {
 
   const subtotal = cart.reduce((s, c) => s + c.price * c.quantity, 0);
   const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const pct = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
 
   body.innerHTML = `
-    <div class="shipping-meter">
-      ${remaining === 0
-        ? `<span style="color:var(--success); font-weight:600">✓ You unlocked FREE shipping!</span>`
-        : `Add <b>${money(remaining)}</b> more for <b>FREE shipping</b>`}
-      <div class="shipping-meter-bar"><div class="shipping-meter-fill" style="width:${pct}%"></div></div>
-    </div>
     ${cart.map((c) => `
       <div class="card" style="padding:12px" data-cd-pid="${esc(c.productId)}" data-cd-size="${esc(c.size)}">
         <div class="row" style="align-items:flex-start; gap:12px">

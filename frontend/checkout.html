@@ -64,19 +64,11 @@
       return;
     }
     const sub = subtotal();
-    const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - sub);
-    const pct = Math.min(100, Math.round((sub / FREE_SHIPPING_THRESHOLD) * 100));
     const disc = discountAmount();
     const tot = total();
 
     el.innerHTML = `
       <h3 style="font-size:1.1rem; margin-bottom:12px">Order Summary (${cart.reduce((s, c) => s + c.quantity, 0)})</h3>
-      <div class="shipping-meter">
-        ${remaining === 0
-          ? `<span style="color:var(--success); font-weight:600">✓ Free shipping unlocked!</span>`
-          : `Add <b>${money(remaining)}</b> more for <b>FREE shipping</b>`}
-        <div class="shipping-meter-bar"><div class="shipping-meter-fill" style="width:${pct}%"></div></div>
-      </div>
 
       <div class="stack" style="gap:10px; margin-bottom:14px; max-height:280px; overflow-y:auto">
         ${cart.map(c => `
