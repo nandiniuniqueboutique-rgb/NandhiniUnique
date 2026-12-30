@@ -16,20 +16,21 @@ const STANDARD_SHIPPING_FEE = 79;
 
 function socialIconSvg(name) {
   if (name === "Instagram") {
-    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>`;
+    return `<span class="social-badge is-instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" ry="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/></svg></span>`;
   }
   if (name === "YouTube") {
-    return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>`;
+    return `<span class="social-badge is-youtube"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.2 7.4v9.2l7.8-4.6-7.8-4.6z"/></svg></span>`;
   }
   if (name === "Facebook") {
-    return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>`;
+    return `<span class="social-badge is-facebook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.8 21v-7.8h2.6l.4-3h-3V8.3c0-.9.3-1.5 1.5-1.5h1.6V4.1c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H8v3h2.5V21h3.3z"/></svg></span>`;
   }
   return "";
 }
 
-function renderSocialLinksHtml() {
+function renderSocialLinksHtml({ iconOnly = false } = {}) {
+  const cls = iconOnly ? "social-logo-btn" : "social-pill";
   return `<div class="social-links">${STORE_SOCIAL_LINKS.map((s) =>
-    `<a class="social-pill" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(s.name)} (${esc(s.handle)})">${socialIconSvg(s.name)}<span>${esc(s.name)}</span></a>`
+    `<a class="${cls}" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.name)} (${esc(s.handle)})" aria-label="${esc(s.name)} (${esc(s.handle)})">${socialIconSvg(s.name)}${iconOnly ? "" : `<span>${esc(s.name)}</span>`}</a>`
   ).join("")}</div>`;
 }
 

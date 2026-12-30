@@ -91,7 +91,8 @@
     <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; background:linear-gradient(135deg,var(--blush),#fff)">
       <div>
         <h3 style="margin-bottom:4px">Have a question about sizing, fabric or an order?</h3>
-        <p class="muted" style="margin:0">Reach us instantly on WhatsApp, or drop us a message — we usually reply within a few hours.</p>
+        <p class="muted" style="margin:0">Reach us instantly on WhatsApp, drop us a message, or follow us for new saree drops.</p>
+        <div id="home-social-links"></div>
       </div>
       <div class="row">
         <a id="wa-help-link" href="#" target="_blank" class="btn btn-whatsapp">💬 WhatsApp Us</a>
@@ -110,6 +111,10 @@
   renderFooter();
   renderWaFloat();
   qs("#wa-help-link").href = waLink(STORE_WHATSAPP_NUMBER, "Hi Nandini Unique, I have a question.");
+  const homeSocial = qs("#home-social-links");
+  if (homeSocial && typeof renderSocialLinksHtml === "function") {
+    homeSocial.innerHTML = renderSocialLinksHtml({ iconOnly: true });
+  }
 
   qs("#type-grid").innerHTML = `
     <a href="shop.html?type=Saree" class="product-card" style="align-items:center; text-align:center; padding:34px 10px;">
