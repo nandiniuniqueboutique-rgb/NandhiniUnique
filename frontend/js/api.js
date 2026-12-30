@@ -689,25 +689,4 @@ function openQuickOrder(product) {
 document.addEventListener("DOMContentLoaded", () => {
   updateCartBadge();
   syncOfferVisibility();
-}
-
-let activeOffersPromise = null;
-function getActiveOffers() {
-  if (!activeOffersPromise) {
-    activeOffersPromise = api("/offers", { auth: false })
-      .then((res) => (Array.isArray(res?.offers) ? res.offers : []));
-  }
-  return activeOffersPromise;
-}
-
-function syncOfferVisibility() {
-  getActiveOffers()
-    .then((offers) => {
-      const hasOffers = offers.length > 0;
-      qsa("[data-offers-only]").forEach((el) => {
-        if (hasOffers) el.style.display = "";
-        else if (el.dataset.keepActive !== "true") el.style.display = "none";
-      });
-    })
-    .catch(() => { /* optional, keep offers hidden if API unavailable */ });
 });
