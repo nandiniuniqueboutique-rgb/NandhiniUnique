@@ -53,6 +53,7 @@
         <hr style="border:none;border-top:1px solid var(--line); margin:16px 0" />
         <p class="muted" style="margin:0 0 4px">✉️ nandiniuniqueboutique@gmail.com</p>
         <p class="muted" style="margin:0">🕒 Mon–Sat, 10am – 7pm IST</p>
+        <div id="contact-social-links"></div>
       </div>
       <div class="card">
         <h3 style="font-size:1.05rem">Already reached out?</h3>
@@ -72,6 +73,10 @@
   renderWaFloat();
 
   qs("#wa-direct").href = waLink(STORE_WHATSAPP_NUMBER, "Hi Nandini Unique, I need some help.");
+  const socialWrap = qs("#contact-social-links");
+  if (socialWrap && typeof renderSocialLinksHtml === "function") {
+    socialWrap.innerHTML = renderSocialLinksHtml();
+  }
 
   const user = getUser();
   const isCustomer = Boolean(user && user.role !== "admin");

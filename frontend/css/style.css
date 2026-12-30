@@ -333,6 +333,18 @@ footer.site-footer .container { padding: 46px 24px 26px; display: grid; grid-tem
 footer.site-footer h4 { color: var(--gold-light); font-size: .95rem; }
 footer.site-footer a { font-size: .87rem; opacity: .85; }
 footer.site-footer a:hover { opacity: 1; text-decoration: underline; }
+.social-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.social-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px;
+  font-size: .82rem; font-weight: 500; border: 1px solid var(--line); background: #fff; color: var(--maroon-dark);
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.social-pill:hover { transform: translateY(-1px); border-color: var(--maroon); background: var(--blush); text-decoration: none; }
+footer.site-footer .social-pill {
+  background: rgba(255,255,255,.08); border-color: rgba(232,200,116,.35); color: var(--blush); opacity: 1;
+}
+footer.site-footer .social-pill:hover { background: rgba(255,255,255,.16); border-color: var(--gold-light); text-decoration: none; }
+.social-pill svg { width: 15px; height: 15px; flex-shrink: 0; }
 .foot-bottom { text-align: center; font-size: .78rem; opacity: .65; padding: 16px 0; border-top: 1px solid rgba(255,255,255,.12); }
 
 /* ---------- floating whatsapp ---------- */

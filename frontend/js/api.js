@@ -6,8 +6,31 @@
 // API_ORIGIN comes from js/config.js, loaded before this file on every page.
 const API_BASE = API_ORIGIN + "/api";
 const STORE_WHATSAPP_NUMBER = "917411211052"; // shown to customers as a fallback contact number
+const STORE_SOCIAL_LINKS = [
+  { name: "Instagram", handle: "@nandini_unique", url: "https://www.instagram.com/nandini_unique/" },
+  { name: "YouTube", handle: "@nandiniuniqueboutique", url: "https://www.youtube.com/@nandiniuniqueboutique" },
+];
 const FREE_SHIPPING_THRESHOLD = 1500;
 const STANDARD_SHIPPING_FEE = 79;
+
+function socialIconSvg(name) {
+  if (name === "Instagram") {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>`;
+  }
+  if (name === "YouTube") {
+    return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>`;
+  }
+  if (name === "Facebook") {
+    return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>`;
+  }
+  return "";
+}
+
+function renderSocialLinksHtml() {
+  return `<div class="social-links">${STORE_SOCIAL_LINKS.map((s) =>
+    `<a class="social-pill" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(s.name)} (${esc(s.handle)})">${socialIconSvg(s.name)}<span>${esc(s.name)}</span></a>`
+  ).join("")}</div>`;
+}
 
 // ---------- HTML escape helper ----------
 function esc(str) {
@@ -473,6 +496,7 @@ function renderFooter() {
       <div>
         <h4>Nandini Unique</h4>
         <p style="max-width:34ch; opacity:.85; font-size:.88rem;">A saree house dedicated to handpicked weaves — Kanjivaram, Banarasi, cotton and more — brought to you with the same care as a neighbourhood store, now online.</p>
+        ${renderSocialLinksHtml()}
       </div>
       <div>
         <h4>Shop</h4>
