@@ -28,7 +28,7 @@
 
   async function load() {
     try {
-      const { offers } = await api("/offers", { auth: false });
+      const offers = await getActiveOffers();
       qs("#offers-grid").innerHTML = offers.length ? offers.map(o => `
         <div class="offer-card">
           ${o.image ? `<img src="${safeImageUrl(o.image)}" style="border-radius:4px; aspect-ratio:16/9; object-fit:cover" onerror="this.style.display='none'" />` : ""}

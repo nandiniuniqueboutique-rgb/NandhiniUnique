@@ -20,7 +20,7 @@
       <p class="lede">Kanjivaram silks, Banarasi weaves, handloom cottons, everyday elegance — and ready-to-wear dresses too. Handpicked by Nandini Unique and delivered to your doorstep.</p>
       <div class="cta-row">
         <a href="shop.html" class="btn btn-gold">Shop The Collection</a>
-        <a href="offers.html" class="btn btn-outline" style="border-color:var(--gold-light); color:var(--gold-light)">View Offers</a>
+        <a href="offers.html" data-offers-only class="btn btn-outline" style="border-color:var(--gold-light); color:var(--gold-light); display:none">View Offers</a>
       </div>
     </div>
     <div class="hero-slideshow" id="hero-slideshow" aria-label="Featured products slideshow">
@@ -137,9 +137,9 @@
 
   async function loadOffersStrip() {
     try {
-      const { offers } = await api("/offers", { auth: false });
-      const el = document.createElement("div");
+      const offers = await getActiveOffers();
       if (offers.length) {
+        const el = document.createElement("div");
         el.className = "offer-strip";
         el.innerHTML = `<div class="container">${offers.map(o => `<a href="offers.html">🎉 ${esc(o.title)}${o.code ? ` — use code <b>${esc(o.code)}</b>` : ""} (${o.discountPercent}% off) →</a>`).join("")}</div>`;
         qs("#offer-strip").appendChild(el);

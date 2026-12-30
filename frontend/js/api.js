@@ -435,7 +435,7 @@ function renderHeader(activePage = "") {
       <nav class="main-nav" id="main-nav">
         <a href="index.html" class="${activePage === "home" ? "active" : ""}">Home</a>
         <a href="shop.html" class="${activePage === "shop" ? "active" : ""}">Shop</a>
-        <a href="offers.html" class="${activePage === "offers" ? "active" : ""}">Offers</a>
+        <a href="offers.html" data-offers-only data-keep-active="${activePage === "offers" ? "true" : "false"}" style="${activePage === "offers" ? "" : "display:none"}" class="${activePage === "offers" ? "active" : ""}">Offers</a>
         <a href="track-order.html" class="${activePage === "track" ? "active" : ""}">Track Order</a>
         <a href="contact.html" class="${activePage === "contact" ? "active" : ""}">Contact Us</a>
       </nav>
@@ -481,6 +481,28 @@ function renderHeader(activePage = "") {
   const logout = qs("#logout-link");
   if (logout) logout.addEventListener("click", (e) => { e.preventDefault(); clearSession(); window.location.href = "index.html"; });
   updateCartBadge();
+  syncOfferVisibility();
+}
+
+let activeOffersPromise = null;
+function getActiveOffers() {
+  if (!activeOffersPromise) {
+    activeOffersPromise = api("/offers", { auth: false })
+      .then((res) => (Array.isArray(res?.offers) ? res.offers : []));
+  }
+  return activeOffersPromise;
+}
+
+function syncOfferVisibility() {
+  getActiveOffers()
+    .then((offers) => {
+      const hasOffers = offers.length > 0;
+      qsa("[data-offers-only]").forEach((el) => {
+        if (hasOffers) el.style.display = "";
+        else if (el.dataset.keepActive !== "true") el.style.display = "none";
+      });
+    })
+    .catch(() => { /* optional, keep offers hidden if API unavailable */ });
 }
 
 function renderFooter() {
@@ -497,7 +519,7 @@ function renderFooter() {
         <h4>Shop</h4>
         <ul class="stack" style="gap:8px">
           <li><a href="shop.html">All Sarees & Dresses</a></li>
-          <li><a href="offers.html">Current Offers</a></li>
+          <li data-offers-only style="display:none"><a href="offers.html">Current Offers</a></li>
           <li><a href="track-order.html">Track Your Order</a></li>
         </ul>
       </div>
@@ -520,6 +542,7 @@ function renderFooter() {
     </div>
     <div class="foot-bottom">© ${new Date().getFullYear()} Nandini Unique. All rights reserved.</div>
   `;
+  syncOfferVisibility();
 }
 
 function renderWaFloat() {
@@ -665,4 +688,26 @@ function openQuickOrder(product) {
 
 document.addEventListener("DOMContentLoaded", () => {
   updateCartBadge();
+  syncOfferVisibility();
+}
+
+let activeOffersPromise = null;
+function getActiveOffers() {
+  if (!activeOffersPromise) {
+    activeOffersPromise = api("/offers", { auth: false })
+      .then((res) => (Array.isArray(res?.offers) ? res.offers : []));
+  }
+  return activeOffersPromise;
+}
+
+function syncOfferVisibility() {
+  getActiveOffers()
+    .then((offers) => {
+      const hasOffers = offers.length > 0;
+      qsa("[data-offers-only]").forEach((el) => {
+        if (hasOffers) el.style.display = "";
+        else if (el.dataset.keepActive !== "true") el.style.display = "none";
+      });
+    })
+    .catch(() => { /* optional, keep offers hidden if API unavailable */ });
 });
