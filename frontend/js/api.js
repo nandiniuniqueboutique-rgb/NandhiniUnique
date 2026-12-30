@@ -8,6 +8,7 @@ const API_BASE = API_ORIGIN + "/api";
 const STORE_WHATSAPP_NUMBER = "917411211052"; // shown to customers as a fallback contact number
 const STORE_SOCIAL_LINKS = [
   { name: "Instagram", handle: "@nandini_unique", url: "https://www.instagram.com/nandini_unique/" },
+  { name: "Facebook", handle: "Nandini Unique", url: "https://www.facebook.com/share/1FX3R7kGjK/" },
   { name: "YouTube", handle: "@nandiniuniqueboutique", url: "https://www.youtube.com/@nandiniuniqueboutique" },
 ];
 const FREE_SHIPPING_THRESHOLD = 1500;
